@@ -1,6 +1,6 @@
 # Application rules
 
-The rules every application built from the template follows, whatever its domain. They state what must be true rather than how it is built; the specification named in a rule, or the template conventions, say how. Each rule's source is in the AI application standard's design (`docs/design.md`, "Application rules"). An application that departs from a rule records an ADR first.
+These are the rules that every application built from the template follows, whatever its domain. They state what must be true rather than how it is built; the specification named in a rule, or the template conventions, say how. Each rule's source is in the AI application standard's design (`docs/design.md`, "Application rules"). An application that departs from a rule records an ADR first.
 
 [22-domain-logic.md](22-domain-logic.md) holds each application's own rules and refers to these by ID rather than restating them.
 
@@ -21,8 +21,8 @@ The rules every application built from the template follows, whatever its domain
 
 | ID | Rule |
 |---|---|
-| <a id="ar-09"></a>AR-09 | Identity and credentials belong to the identity provider. The application holds no password and creates no database account per person, so it has no rule on password expiry, change, policy or reset, sign-in lockout or unlocking. Whether a person has access, and their app roles, are assigned in the identity provider ([50-auth.md](50-auth.md)). |
-| <a id="ar-10"></a>AR-10 | Access is denied unless a check positively grants it. An unknown role, an unresolved scope or record origin, or a check that cannot be evaluated denies the action, and the denial is reported and logged. Every admission check passes before any session is issued. |
+| <a id="ar-09"></a>AR-09 | Identity and credentials belong to the identity provider. The application holds no password and creates no database account per person, so it has no rule on password expiry, change, policy or reset, sign-in lockout or unlocking. Whether a person has access, and their roles and permissions, are assigned in the identity provider ([50-auth.md](50-auth.md)). |
+| <a id="ar-10"></a>AR-10 | Access is denied unless a check positively grants it. An unknown permission, an unresolved scope or record origin, or a check that cannot be evaluated denies the action, and the denial is reported and logged. Every admission check passes before any session is issued. |
 | <a id="ar-11"></a>AR-11 | A role is a named set of permissions and grants only what it names. Whether a person may act depends on whether their permissions include the action, never on a rank, the order of roles or the exclusion of one role, and a read permission never confers a write. |
 | <a id="ar-12"></a>AR-12 | The server authorises every operation against the actor's permissions and their right over every record it touches, including both source and destination and every item of a bulk action. One decision applies per entity and action, the same for create, change and delete on every path. What a screen shows or enables is never the control, and records the system generates cannot be created by a person. |
 | <a id="ar-13"></a>AR-13 | Every person, system and job acts under its own identity with only the privileges its work needs. Nothing is granted to everyone, ordinary work never uses a shared or privileged account, and no routine that runs with raised privileges can be reached by callers who lack them. |

@@ -1,6 +1,6 @@
 # Specifications
 
-The source of truth for what is built. The AI coding assistant reads these before writing code, and every change in behaviour updates the relevant specification in the same change.
+These specifications are the source of truth for what is built. The AI coding assistant reads these before writing code, and every change in behaviour updates the relevant specification in the same change.
 
 In these specifications, **the application** is what is built from this template, together with its repository, and **the application team** is the people who build and run it.
 
@@ -43,5 +43,5 @@ The first digit of a specification's number is its group, and the second is its 
 | [30-data-model.md](30-data-model.md) | Application stub with template conventions | Tables, conventions and data classification |
 | [31-audit.md](31-audit.md) | Template | Audit trail rules |
 | [40-ui.md](40-ui.md) | Application stub with template conventions | Web interface pages, on the shared conventions |
-| [50-auth.md](50-auth.md) | Template, with application roles | Internal and external sign-in, app roles and authorisation |
+| [50-auth.md](50-auth.md) | Template, with application permissions and roles | Internal and external sign-in, permissions, roles and authorisation |
 | [99-generation-rules.md](99-generation-rules.md) | Template | Rules for all code generation (authoritative) |

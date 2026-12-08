@@ -1,6 +1,6 @@
 # Using the template
 
-How to create an application's repository from this template. Delete this file from the application's repository once these steps are done.
+This file sets out how to create an application's repository from this template. Delete this file from the application's repository once these steps are done.
 
 ## 1. Create the repository
 
@@ -13,7 +13,7 @@ How to create an application's repository from this template. Delete this file f
 Add a line to the top of the new `README.md` naming the template commit it was created from, so later template changes can be compared:
 
 ```
-Created from ai-app-template at {commit SHA} on {date}.
+This repository was created from ai-app-template at {commit SHA} on {date}.
 ```
 
 ## 3. Replace the template placeholders
@@ -23,8 +23,8 @@ Created from ai-app-template at {commit SHA} on {date}.
 | `app` prefix | [specs/11-local-development.md](specs/11-local-development.md), `infra/local/` | The application's short name, used for container names, the database name and the database users |
 | Template title and description | `README.md`, `CLAUDE.md` | The application's name and purpose |
 | The template owner | `.github/CODEOWNERS` | The GitHub users or teams who review each path |
-| Example roles | [specs/50-auth.md](specs/50-auth.md) | The application's roles |
-| Roles and synthetic people | `infra/local/mock-idp.json` | The application's roles, and made-up people to sign in as locally |
+| Example permissions and roles | [specs/50-auth.md](specs/50-auth.md#permissions) | The application's permissions, and the roles that group them |
+| Permissions, roles and synthetic people | `infra/local/mock-idp.json` | The application's permissions and roles, and made-up people to sign in as locally |
 
 ## 4. Take the platform packages
 
@@ -55,11 +55,11 @@ ai-app-platform = { git = "https://github.com/{platform-owner}/ai-app-platform",
 
 3. Install it at an exact version: `npm --prefix apps/web install --save-exact @{platform-owner}/ai-app-platform-web@{version}`.
 4. Give every workflow job that runs `npm ci` the `packages: read` permission, and `NODE_AUTH_TOKEN: ${{ github.token }}` with `actions/setup-node`'s `registry-url: https://npm.pkg.github.com` and `scope: "@{platform-owner}"`. The run's own token reads the package.
-5. Add the package's build to the Tailwind `content` setting ([specs/40-ui.md](specs/40-ui.md#template-conventions)).
+5. Add the package's build to Tailwind's sources with an `@source` directive in the stylesheet ([specs/40-ui.md](specs/40-ui.md#template-conventions)).
 
 `min-release-age=7` makes npm wait seven days before using a newly published version, as uv's `exclude-newer` does for the API. It applies to the platform's own releases too; for an urgent platform fix, install that one version with `--min-release-age=0`.
 
-**Mock identity provider.** In `infra/local/docker-compose.yml`, the `mock-idp` service uses the image at its version, pinned by the digest its release notes give, with the application's roles and people mounted ([specs/11-local-development.md](specs/11-local-development.md#local-mock-identity-provider)):
+**Mock identity provider.** In `infra/local/docker-compose.yml`, the `mock-idp` service uses the image at its version, pinned by the digest its release notes give, with the application's permissions and people mounted ([specs/11-local-development.md](specs/11-local-development.md#local-mock-identity-provider)):
 
 ```yaml
 mock-idp:

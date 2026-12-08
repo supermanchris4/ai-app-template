@@ -1,6 +1,6 @@
 # Authentication and authorisation
 
-How internal users, external users and other systems sign in and what they may do. The implementation is in [20-api-scaffold.md](20-api-scaffold.md#authentication-and-authorisation). The model follows Standard ADR-0003, ADR-0004, ADR-0010 and ADR-0018.
+This file describes how internal users, external users and other systems sign in and what they may do. The implementation is in [20-api-scaffold.md](20-api-scaffold.md#authentication-and-authorisation). The model follows Standard ADR-0003, ADR-0004, ADR-0010 and ADR-0018.
 
 **Requirements:** [NFR-SEC-01](02-requirements.md#nfr-sec-01-authenticated-and-authorised-access)
 
@@ -28,13 +28,13 @@ The web interface never handles tokens. The API signs people in and holds the re
 1. The web interface sends the person to `GET /api/auth/login`, naming the identity provider (`internal` or `external`) and the page to return to.
 2. The API redirects to the provider with the authorisation code flow and PKCE, as a confidential client.
 3. The provider redirects back to `GET /api/auth/callback`. The API exchanges the code, authenticating with its client certificate, and validates the ID token.
-4. The API creates a session row holding the subject, actor type, provider, display name and roles, and sets the session cookie.
-5. The web interface calls `GET /api/auth/session` to learn who is signed in and which roles they hold, then calls the API with the cookie.
+4. The API creates a session row holding the subject, actor type, provider, display name and permissions, and sets the session cookie.
+5. The web interface calls `GET /api/auth/session` to learn who is signed in and which permissions they hold, then calls the API with the cookie.
 6. `POST /api/auth/logout` deletes the session and redirects to the provider's sign-out.
 
 **The session cookie** is named `__Host-session`, and is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. It holds only a random session ID; the database stores a hash of it.
 
-**Session lifetime.** A session ends after `SESSION_IDLE_MINUTES` without use (default 30) or `SESSION_MAX_HOURS` after sign-in (default 10), whichever comes first. Roles are read at sign-in, so a change to someone's roles takes effect at their next sign-in. Deleting a session row ends it at once.
+**Session lifetime.** A session ends after `SESSION_IDLE_MINUTES` without use (default 30) or `SESSION_MAX_HOURS` after sign-in (default 10), whichever comes first. Permissions are read at sign-in, so a change to someone's roles or permissions takes effect at their next sign-in. Deleting a session row ends it at once.
 
 **Cross-site request forgery.** Every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) made with the session cookie must carry the `X-CSRF-Token` header with the session's token, returned by `GET /api/auth/session`, and an `Origin` header matching the application's address. The API refuses the request otherwise.
 
@@ -46,7 +46,7 @@ Other systems and consumers call the API with `Authorization: Bearer` access tok
 
 - The API accepts only access tokens issued for its own registration by the configured internal or external provider, validated for signature, issuer, audience and expiry on every request.
 - A token with the `scp` claim is delegated. It must include `access_as_user`. From the internal provider, its actor type is `internal`; from the external provider, `external`.
-- A token without `scp` is app-only, from the client credentials flow. It must carry at least one app role, and its actor type is `system`.
+- A token without `scp` is app-only, from the client credentials flow. It must carry at least one permission, and its actor type is `system`.
 - A consumer calls the API from its own servers, never from users' browsers. Acting for an external user, it passes that user's own token for anything about them, and its own app-only token only for calls not about one user, such as reference data.
 
 ## App registrations
@@ -55,42 +55,58 @@ The application owner creates these per environment, following the [runbook](../
 
 | Registration | Tenant | Purpose |
 |---|---|---|
-| The application | Internal | Confidential web client with a certificate, redirect URI `{address}/api/auth/callback`. Exposes the `access_as_user` scope and defines the app roles. Its client ID is the token audience. With Entra ID, it issues v2.0 access tokens (`requestedAccessTokenVersion` set to `2` in the manifest), so their issuer matches the v2.0 discovery document. |
-| The application | External, if it has external users | As above, with the external issuer and the external app roles |
-| Each consumer | The issuer its users or service belong to | Its own registration, granted the application's scope or app roles |
+| The application | Internal | Confidential web client with a certificate, redirect URI `{address}/api/auth/callback`. Exposes the `access_as_user` scope and defines the permissions as app roles. Its client ID is the token audience. With Entra ID, it issues v2.0 access tokens (`requestedAccessTokenVersion` set to `2` in the manifest), so their issuer matches the v2.0 discovery document. |
+| The application | External, if it has external users | As above, with the external issuer and the external permissions |
+| Each consumer | The issuer its users or service belong to | Its own registration, granted the application's scope or permissions |
 
 The client certificate's private key is held in Secrets Manager.
 
-## App roles
+## Permissions
 
-Permissions come from the app roles a person or system holds: from the `roles` claim at web sign-in, or in a bearer token. They are defined in the application's registrations and assigned to people (directly or through groups) and to systems by the application owner. The API reads no other source of roles.
+A permission allows one action on one area of the application, such as reading inspections. Permissions are defined in the application's registrations as app roles, the identity provider's mechanism for them, so they arrive in the token's `roles` claim at web sign-in or in a bearer token. The API reads no other source of permissions.
 
-The application team defines the application's roles in the table below, following these rules:
+A role is a named set of permissions for the people who do the same job, such as inspectors ([AR-11](23-application-rules.md#ar-11)). Each role is a group in the identity provider that is assigned the role's permissions, and a person is given the role by joining the group. A person can hold several roles, and holds every permission of each. A system is assigned its permissions directly. The application owner makes both assignments.
 
-- **Internal, external and system roles are separate.** An internal role is defined in the internal registration for people (in Entra ID, the `User` member type). An external role is defined in the external registration. A system role is assignable to applications only (in Entra ID, the `Application` member type), and its value starts with `system.`.
+The application team defines the application's permissions and roles in the tables below, following these rules:
+
+- **Internal, external and system permissions are separate.** An internal permission is defined in the internal registration for people (in Entra ID, the `User` member type). An external permission is defined in the external registration. A system permission is assignable to applications only (in Entra ID, the `Application` member type), and its value starts with `system.`.
 - **Values follow `{area}.{action}`**, for example `inspection.read`, `account.view` or `system.inspection.write`.
-- **There is no hierarchy.** A role grants only what it names. Each route lists every role it permits, so who can do what is visible on the route.
-- **Every route except `/api/health` and the `/api/auth/` endpoints requires at least one role.** Signing in is not enough on its own.
+- **The action is a lowercase verb for the act**, hyphenated and followed by its object only where the area leaves the object unclear: `inspection.delete`, `inspection.set-limit`. A noun alone, such as `inspection.limit`, does not say whether it grants viewing or changing.
+- **There is no hierarchy.** A permission grants only what it names. Each route lists every permission it accepts, so who can do what is visible on the route.
+- **An operation needs a permission for each action it performs.** Returning records needs a permission to read them. A change needs the permission for that action: `write` to create or change, `delete` to delete, or a named action such as `set-limit`. An operation that changes records and returns them needs both, and one that returns nothing, such as a delete answering 204, needs only the change's permission.
+- **No permission is assumed from another.** A write permission never stands in for a read permission, so a role that changes an area's records also holds its read permission.
+- **A job's permission covers what the job uses and offers.** An operation needs no permission for records it uses without returning them, such as the settings that check a record. A route that lists records a job offers as choices accepts the job's permission as well as the records' read permission, such as `inspection.write` for the inspection types an inspection can take. It is the only case where records are returned without their read permission. It covers only the choices the route names, and returns only the fields a choice needs. Each route still names every permission it accepts ([OWASP ASVS](https://owasp.org/asvs) 8.1.1 and 8.2.1). Choices are read through the standard list endpoints rather than custom methods ([AIP-136](https://google.aip.dev/136)).
+- **Every route except `/api/health` and the `/api/auth/` endpoints requires at least one permission.** Signing in is not enough on its own.
 
-### Application roles
+### Application permissions
 
-> **APPLICATION STUB.** Replace the example rows with the application's roles. Keep the rules above.
+> **APPLICATION STUB.** Replace the example rows with the application's permissions. Keep the rules above.
 
-| Role value | Holder | Grants |
+| Permission | Holder | Grants |
 |---|---|---|
 | `example.read` | Internal | Read the example records |
 | `example.write` | Internal | Create and change the example records |
+| `example.delete` | Internal | Delete the example records |
 | `account.view` | External | Read their own example records |
 | `system.example.read` | System | Read the example records from another system |
 
-The role values are declared once in the application's `domain/enums.py` and must match the registrations exactly. Routes check them with the platform's `require_role`.
+The permission values are declared once in the application's `domain/enums.py` and must match the registrations exactly. Routes check them with the platform's `require_permission`.
+
+### Application roles
+
+> **APPLICATION STUB.** Replace the example rows with the application's roles.
+
+| Role | Group | Permissions |
+|---|---|---|
+| Example officer | {group name} | `example.read`, `example.write` |
+| Example administrator | {group name} | `example.read`, `example.write`, `example.delete` |
 
 ## Authorisation
 
-- The API enforces every permission. A route uses `require_role(...)` with the roles that may call it.
+- The API enforces every permission. A route uses one `require_permission(...)` for each permission it needs, listing the permissions that can each meet that need, such as `example.read` and `account.view`.
 - **External users reach only the records the application allows them.** Each application defines which records those are in [30-data-model.md](30-data-model.md#record-access-for-external-users). Every operation an external user can call applies that rule in the service layer and raises `EntityNotFoundError` for any other record, so the response does not reveal that the record exists.
 - Other checks that depend on the record (for example "only the record's owner may change it") are made in the service layer and raise an authorisation error.
-- The web interface uses the roles returned by `GET /api/auth/session` only to decide what to show. Hiding a button is never the control.
+- The web interface uses the permissions returned by `GET /api/auth/session` only to decide what to show. Hiding a button is never the control.
 
 ## Directory access
 

@@ -2,7 +2,7 @@
 
 > **APPLICATION STUB.** Replace this callout and the guidance below with the application's requirements before any domain code is generated. Keep the requirements under [Met by the template](#met-by-the-template), and replace the [Default targets](#default-targets) with agreed targets.
 
-The single source of functional and non-functional requirements. Other specifications refer to requirements by ID rather than restating them.
+This file is the single source of functional and non-functional requirements. Other specifications refer to requirements by ID rather than restating them.
 
 ## Sections
 
@@ -43,7 +43,7 @@ List the areas in a table before writing their requirements:
 |---|---|---|---|
 | `INSP` | {for example Inspections} | {what is in and out of this area} | {roles} |
 
-Rules for areas:
+These rules apply to areas:
 
 - **Group by what the business does, not by screen, release or team.** Screens and delivery plans change; capabilities rarely do, so IDs stay stable.
 - **Each requirement belongs to exactly one area.** A requirement that seems to span two usually needs splitting, or belongs to the area that owns the data it changes.
@@ -80,7 +80,7 @@ Every requirement, whatever its ID prefix, uses this format:
 **Status:** {Proposed, Agreed or Validated, with who and when for Agreed and Validated}
 ```
 
-For example `### FR-INSP-01: Record an inspection`, `### NFR-PERF-01: API response time` or `### CMP-03: Retain inspection records`. Non-functional acceptance states a measurable target, such as "95% of API requests complete within 500 ms". Compliance acceptance states how compliance is shown, such as an audit record, a report or a retention job.
+Example headings are `### FR-INSP-01: Record an inspection`, `### NFR-PERF-01: API response time` and `### CMP-03: Retain inspection records`. Non-functional acceptance states a measurable target, such as "95% of API requests complete within 500 ms". Compliance acceptance states how compliance is shown, such as an audit record, a report or a retention job.
 
 The status records how far the business has confirmed the requirement. Code does not wait for it.
 
@@ -164,13 +164,13 @@ Keep these requirements. The template meets them, and an application that change
 
 ### NFR-SEC-01: Authenticated and authorised access
 
-**Statement:** Every endpoint except `/api/health` and `/api/auth/` requires a valid sign-in session or access token from a configured issuer, and a permitted app role.
+**Statement:** Every endpoint except `/api/health` and `/api/auth/` requires a valid sign-in session or access token from a configured issuer, and the permissions the operation needs.
 
 **Priority:** Must
 
-**Rationale:** Only identified callers with a role that allows it reach the application's data.
+**Rationale:** Only identified callers with a permission that allows it reach the application's data.
 
-**Acceptance:** A request without a valid session or token returns 401, and one without a permitted role returns 403.
+**Acceptance:** A request without a valid session or token returns 401, and one without a permission the operation needs returns 403.
 
 ### NFR-SEC-02: No tokens in the browser
 

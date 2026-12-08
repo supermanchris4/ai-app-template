@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository.
+This file guides Claude Code when it works in this repository.
 
 This repository was created from `ai-app-template`, which implements the AI application standard held in the `ai-app-standard` repository. Follow the specifications here; the standard explains the reasons behind them.
 
@@ -55,8 +55,8 @@ docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env --p
 # Start the web interface on the Vite development server (proxies /api to the local API)
 npm --prefix apps/web run dev
 
-# Run the API tests
-uv run --directory apps/api pytest
+# Run the API tests against the local test database
+set -a && . infra/local/.env && set +a && uv run --directory apps/api pytest --cov
 
 # Stop the containers
 docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env down

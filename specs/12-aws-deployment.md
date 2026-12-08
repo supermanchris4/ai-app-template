@@ -1,6 +1,6 @@
 # AWS deployment
 
-The AWS infrastructure for one environment of the application, defined in Terraform in `infra/aws/`, and the one-off account bootstrap in `infra/bootstrap/`. The pipelines that apply it are in [13-delivery-pipeline.md](13-delivery-pipeline.md).
+This file specifies the AWS infrastructure for one environment of the application, defined in Terraform in `infra/aws/`, and the one-off account bootstrap in `infra/bootstrap/`. The pipelines that apply it are in [13-delivery-pipeline.md](13-delivery-pipeline.md).
 
 ## Platform modules
 
@@ -26,7 +26,7 @@ The commit is taken only from the release's notes or from the tag in `ai-app-pla
 
 ## Files
 
-One file per concern in `infra/aws/`:
+`infra/aws/` holds one file per concern:
 
 | File | Contents | Platform modules |
 |---|---|---|
@@ -163,7 +163,7 @@ Each scheduled job is an EventBridge Scheduler schedule that runs the API task d
 
 - the GitHub OIDC provider, unless the account already has one (`github-oidc-provider`)
 - the permissions boundary for every role the pipelines create or use (`permissions-boundary`)
-- the Terraform deploy role, trusted only by the repository's immutable ID and either its GitHub Environments or, on a GitHub plan without them, its `main` branch (an input; [13-delivery-pipeline.md](13-delivery-pipeline.md#private-repositories-and-the-github-plan)), with the permissions boundary (`github-actions-role`)
+- the Terraform deploy role, trusted only by the repository's immutable ID and either its GitHub Environments or its `main` branch, as the GitHub plan provides (an input; [13-delivery-pipeline.md](13-delivery-pipeline.md#github-plans)), with the permissions boundary (`github-actions-role`)
 - a read-only role for Terraform plans on pull requests (`github-actions-role`)
 - the Terraform state bucket, versioned and encrypted, with public access blocked (`terraform-state-bucket`)
 - the CloudFormation role through which the `rotation-function` module installs AWS's rotation function. It is the application's own resource, and the one role without the permissions boundary, because the function's role, created from AWS's template, cannot carry it; only CloudFormation can assume it, and it may create only the rotation function and its role (the module's README)

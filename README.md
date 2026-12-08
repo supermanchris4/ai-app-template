@@ -1,6 +1,6 @@
 # AI application template
 
-The starter repository for applications built with AI coding assistants, such as Claude Code. An application's repository is created from this template and then owns its copy. Applications have a web interface, an API running in a container and a PostgreSQL database, hosted on AWS with source code and pipelines in GitHub.
+This is the starter repository for applications built with AI coding assistants, such as Claude Code. An application's repository is created from this template and then owns its copy. Applications have a web interface, an API running in a container and a PostgreSQL database, hosted on AWS with source code and pipelines in GitHub.
 
 The template implements the AI application standard, held in the separate `ai-app-standard` repository. The standard holds the architecture and the decisions behind it. Set up your workstation by following its developer setup guide (`docs/developer-setup.md` in `ai-app-standard`) before you clone a repository made from this template. This repository holds only what an application needs in its own repository, and refers to the standard for the reasons behind it.
 
@@ -25,13 +25,13 @@ The platform code the template specifies is released as packages from `ai-app-pl
 
 | From the platform | Written by the application |
 |---|---|
-| The API platform: settings, logging, database access, middleware, error handling, health, sign-in and access, audit recording, the template tables and test helpers | Its settings, roles, domain code, routes, migrations and tests |
+| The API platform: settings, logging, database access, middleware, error handling, health, sign-in and access, audit recording, the template tables and test helpers | Its settings, permissions, domain code, routes, migrations and tests |
 | The web platform: the API client, the session provider, the route guard, sign-in navigation, the error notice, the environment banner, local dates and navigation links | `src/lib/api.ts`, its pages, its component kit and its theme |
-| The mock identity provider image | Its roles and synthetic people file |
+| The mock identity provider image | Its permissions and synthetic people file |
 | The Terraform modules, one per concern of the AWS infrastructure and the account bootstrap | Its two Terraform roots, which compose them, and its database initialisation job |
 | The reusable workflows: the pull request checks, the Terraform checks, plan and apply, and the build and deployment | The four workflows that call them |
 
-Not yet in the packages, so written by the application from the specifications: external users and the directory lookup. The standard's work plan (`work/README.md`) schedules each.
+Two parts are not yet in the packages, so the application writes them from the specifications: external users and the directory lookup. The standard's work plan (`work/README.md`) schedules each.
 
 ## Status
 

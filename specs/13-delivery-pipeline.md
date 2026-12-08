@@ -1,6 +1,6 @@
 # Delivery pipeline
 
-How changes move from a pull request to production, in GitHub Actions workflows in `.github/workflows/`. This is where the SDLC gates bind to the tooling (Standard ADR-0007 and ADR-0015).
+This file describes how changes move from a pull request to production through the GitHub Actions workflows in `.github/workflows/`. This is where the SDLC gates bind to the tooling (Standard ADR-0007 and ADR-0015).
 
 The work is done by the platform's reusable workflows, released from `ai-app-platform` ([Platform workflows](#platform-workflows)). The application writes only the four workflows that call them.
 
@@ -8,29 +8,22 @@ The work is done by the platform's reusable workflows, released from `ai-app-pla
 
 | GitHub Environment | Deploys | Gate |
 |---|---|---|
-| `dev` | Automatically on every merge to `main` | Required pull request review and passing checks before merge |
-| `test` | The image already running in `dev`, on request | Required reviewers; deployment from `main` only |
-| `prod` | The image already running in `test`, on request | Required reviewers; deployment from `main` only |
+| `dev` | Automatically on every merge to `main` | A pull request with passing checks before merge |
+| `test` | The image already running in `dev`, on request | Release approval; deployment from `main` only |
+| `prod` | The image already running in `test`, on request | Release approval; deployment from `main` only |
 
-### Private repositories and the GitHub plan
+### GitHub plans
 
-The gates above need features that, on a private repository, depend on the GitHub plan (Standard assumption A-02, checked 2026-11-13). A public repository has them all on every plan.
+Each gate uses GitHub's own feature where the repository's plan provides it, and an equivalent control where it does not. On a public repository every plan provides them all. On a private one they depend on the plan (Standard assumption A-02, checked 2026-11-13):
 
-| Feature on a private repository | GitHub Free | GitHub Pro | GitHub Team | GitHub Enterprise |
+| Gate on a private repository | GitHub Free | GitHub Pro | GitHub Team | GitHub Enterprise |
 |---|---|---|---|---|
-| `main` protected, by a ruleset or branch protection | No | Yes | Yes | Yes |
-| GitHub Environments, with deployment restricted to `main` | No | Yes | Yes | Yes |
-| Required reviewers on an environment | No | No | No | Yes |
-| Secret scanning and push protection | No | No | If GitHub Secret Protection is bought | If GitHub Secret Protection is bought |
+| Protection of `main` | By agreement: a pull request whose checks fail is not merged | The ruleset in `.github/rulesets/` | The ruleset | The ruleset |
+| Release approval for `test` and `prod` | A run started by hand from `main` by someone agreed to approve releases, which records who started it | The same, through GitHub Environments restricted to `main` | The same as Pro | Required reviewers on the GitHub Environments, which are restricted to `main` |
+| What the deploy roles trust | The `main` branch; the platform workflows' `github-environment` input is left empty | The GitHub Environment | The GitHub Environment | The GitHub Environment |
+| Secret scanning and push protection | The pull request and pre-commit secret scans | The same as Free | GitHub's own, with GitHub Secret Protection; otherwise the same as Free | The same as Team |
 
-Where a feature is missing, the application uses the fallback, and records its plan and the fallbacks it uses in an ADR:
-
-| Missing | Fallback |
-|---|---|
-| Protection of `main` | The ruleset is still kept in `.github/rulesets/`, so it can be applied unchanged when the plan allows. Until then, a pull request whose checks fail is not merged, by agreement. |
-| GitHub Environments | The deploy roles trust the `main` branch instead of an environment ([Authentication to AWS](#authentication-to-aws)). Deploying to `test` or `prod` is a run started by hand from `main`, by someone agreed to approve releases. The platform workflows' `github-environment` input is left empty. |
-| Required reviewers | Deployment to `test` and `prod` is restricted to `main`, and started by hand only by someone agreed to approve releases; the run records who started it. |
-| Secret scanning and push protection | The pull request checks' secret scan and the developers' pre-commit secret scan, which are run on every plan anyway. |
+The ruleset is kept in `.github/rulesets/` on every plan, so it can be applied unchanged if the plan changes. The pull request and pre-commit secret scans run on every plan. The application records its plan and the controls it uses in an ADR.
 
 Each merge to `main` produces one build: one API image, identified by its digest, and one web build. The same build is deployed to `dev`, then `test`, then `prod`, with only the configuration differing ([10-architecture.md](10-architecture.md#environments)). Nothing is rebuilt for `test` or `prod`.
 
@@ -73,7 +66,7 @@ The commit is taken only from the release's notes or from the tag in `ai-app-pla
 | Infrastructure | `terraform fmt -check`, `terraform validate`, `terraform test`, infrastructure security scanning |
 | Images | Build the API image; scan it for vulnerabilities |
 | Traceability | Every requirement ID that a specification, a test or a register cites exists in the requirements, every test names the requirements it verifies, and the generated requirements trace report is current. The platform's `traceability-check` workflow runs it (API package 0.2.0 or later); `python -m ai_app_platform.traceability --write` regenerates the report |
-| Security | Code scanning, dependency review and secret scanning (GitHub's own features where the plan provides them, otherwise open-source equivalents such as gitleaks) |
+| Security | Code scanning, dependency review and secret scanning (GitHub's own features where the plan provides them, otherwise open-source equivalents such as gitleaks). Code scanning also runs the API platform package's Semgrep rules, such as `filter-in-the-database` for the [Queries](99-generation-rules.md#layers) rule: `ci.yml` gives `security-checks` the input `api-directory: apps/api` |
 | Workflows | actionlint, with shellcheck, over `.github/workflows` |
 
 ## Application deployment
@@ -95,13 +88,13 @@ To deploy to an environment:
 ## Authentication to AWS
 
 - Workflows authenticate through OIDC. No AWS access keys are stored in GitHub.
-- Deploy roles trust only the repository's immutable ID and the named GitHub Environment, so a renamed or transferred repository cannot assume them; the calling workflow names the environment in the platform workflow's `github-environment` input. Without GitHub Environments, they trust the repository's immutable ID and its `main` branch, and the input is left empty.
+- Deploy roles trust only the repository's immutable ID, so a renamed or transferred repository cannot assume them, and either the named GitHub Environment or the `main` branch, as the plan provides ([GitHub plans](#github-plans)). With an environment, the calling workflow names it in the platform workflow's `github-environment` input.
 - Plans on pull requests use a read-only role.
 
 ## Variables and secrets
 
 - Role ARNs, the region, network IDs, the state bucket and other identifiers are **GitHub variables**, not secrets. They are repository variables, prefixed with the environment's name where they differ by environment, such as `DEV_DEPLOY_ROLE_ARN`, `TEST_DEPLOY_ROLE_ARN` and `PROD_DEPLOY_ROLE_ARN`: a calling workflow passes them to the platform workflows as inputs, and a job that calls a reusable workflow cannot read an environment's variables.
-- Any sensitive value a workflow needs is read from Secrets Manager at run time through OIDC. Where a GitHub secret is unavoidable, it is scoped to an environment behind required reviewers; without them, no GitHub secret is used.
+- Any sensitive value a workflow needs is read from Secrets Manager at run time through OIDC. Where a GitHub secret is unavoidable, it is scoped to an environment behind required reviewers. On a plan without required reviewers, no GitHub secret is used.
 - Push protection and secret scanning are on for the repository where the GitHub plan provides them, the pull request checks run a secret scan, and developers run the pre-commit secret scan (`.pre-commit-config.yaml`).
 
 ## Workflow hardening

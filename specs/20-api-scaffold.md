@@ -1,6 +1,6 @@
 # API scaffold
 
-The structure, settings and cross-cutting behaviour of the API in `apps/api/`. Domain endpoints are added on this scaffold as [21-api.md](21-api.md) defines them.
+This file sets out the structure, settings and cross-cutting behaviour of the API in `apps/api/`. Domain endpoints are added on this scaffold as [21-api.md](21-api.md) defines them.
 
 ## Directory structure
 
@@ -11,11 +11,11 @@ apps/api/
 ├── main.py                     FastAPI app: configures the platform, adds its middleware and error handlers, includes the routers
 ├── settings.py                 The application's settings, extending the platform's PlatformSettings (see Settings)
 ├── database.py                 The engine and session factory, from the platform's create_database_engine
-├── dependencies.py             The application's role dependencies, on the platform's authenticate
+├── dependencies.py             The application's permission dependencies, on the platform's authenticate
 ├── models.py                   SQLAlchemy models on the platform's Base; attaches the application's audit entity types
 ├── domain/
 │   ├── models.py               Domain models (dataclasses)
-│   ├── enums.py                Domain enums, including the application's roles
+│   ├── enums.py                Domain enums, including the application's permissions
 │   └── exceptions.py           Domain exception hierarchy
 ├── repositories/
 ├── services/
@@ -43,14 +43,15 @@ What the package provides, by module of `ai_app_platform`:
 | `settings` | `PlatformSettings`, with the settings and deployed-environment checks below |
 | `database` | The declarative `Base`, `create_database_engine` and the Secrets Manager credential provider |
 | `dependencies` | `get_db`, `DbSession`, `authenticate` and `Auth` |
-| `auth` | Providers from discovery, web sign-in, sessions, cross-site request forgery checks, bearer token validation, `AuthContext`, `ActorType` and `require_role` |
+| `auth` | Providers from discovery, web sign-in, sessions, cross-site request forgery checks, bearer token validation, `AuthContext`, `ActorType` and `require_permission` |
 | `audit` | The `audit_records` model and `AuditService` ([31-audit.md](31-audit.md)) |
 | `middleware` | Correlation and request IDs, request logging, and the unexpected-error handler |
 | `errors` | The error response shape, `error_body` and `install_error_handlers` |
 | `routes` | `GET /api/health` and the `/api/auth/` sign-in endpoints |
-| `schemas` | The error and pagination schemas |
-| `migrations` | `create_platform_tables` and `add_platform_change_stamps` (with `drop_platform_change_stamps`), and `grant_runtime` and `revoke_runtime` for the runtime database user |
+| `schemas` | The error and pagination schemas, and `DecimalString` for decimal values, which travel as strings ([21-api.md](21-api.md#decimal-values)) |
+| `migrations` | `create_platform_tables` and `add_platform_change_stamps` (with `drop_platform_change_stamps`), and `grant_runtime` (read and write, append-only or read-only) and `revoke_runtime` for the runtime database user |
 | `logging_config` | The JSON log formatter |
+| `semgrep` | The Semgrep rules the pull request checks run over the API, at this package's version ([13-delivery-pipeline.md](13-delivery-pipeline.md#pull-request-checks)) |
 | `testing` | `TestIssuer`, the test key pair the application's tests sign tokens with |
 
 ## Settings
@@ -83,6 +84,7 @@ Every setting is declared once, as a Pydantic Settings model. The platform's `Pl
 | `DATABASE_USER` | string | None | No | Local only |
 | `DATABASE_PASSWORD` | `SecretStr` | None | Yes | Local only, holding the throwaway local container password |
 | `DATABASE_CREDENTIALS_CACHE_SECONDS` | integer | `300` | No | How long fetched credentials are reused |
+| `DATABASE_LOCK_TIMEOUT_SECONDS` | integer | `5` | No | How long a statement waits for a lock before it fails, and the request answers 409 `RETRY` |
 | `DIRECTORY_ENABLED` | boolean | `false` | No | Enables the directory lookup endpoint |
 
 **Checks in deployed environments.** When `APP_ENVIRONMENT` is `dev`, `test` or `prod`, the API refuses to start unless:
@@ -99,6 +101,7 @@ There is no setting that turns authentication off, and no cross-origin (CORS) se
 - SQLAlchemy 2.x with `pool_pre_ping`, a pool of 5 and an overflow of 10.
 - The API connects as the application's runtime database user, which can read and write data but cannot change the schema. Only the migration step connects as the migration user ([12-aws-deployment.md](12-aws-deployment.md#database)).
 - In deployed environments, `database.py` fetches the runtime user's credentials from Secrets Manager (`DATABASE_CREDENTIALS_SECRET_ARN`) when it opens a connection, and reuses them for `DATABASE_CREDENTIALS_CACHE_SECONDS`. If a connection fails authentication, it fetches the credentials again once before failing. A rotated password is therefore picked up without a redeployment (Standard ADR-0013).
+- Every connection starts with PostgreSQL's `lock_timeout` set to `DATABASE_LOCK_TIMEOUT_SECONDS`, so a wait for a lock ends rather than lasting as long as the lock is held ([99-generation-rules.md](99-generation-rules.md#concurrency)).
 - Connections use TLS with `sslmode=verify-full`, verifying the server against the Amazon RDS certificate bundle copied into the image.
 - The session dependency yields a session, commits on success, rolls back on exception and always closes the session. It is declared with `Depends(get_db, scope="function")`, so the commit happens before the response is sent. With FastAPI's default scope, the code after `yield` runs once the response has gone, and a client could act on a write that is not yet committed, or be told a write succeeded when its commit then fails.
 
@@ -116,7 +119,7 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 |---|---|
 | `GET /api/auth/login?provider={internal or external}&return_to={path}` | Starts the authorisation code flow with PKCE. `return_to` must be a path on the application's own address. |
 | `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to` |
-| `GET /api/auth/session` | Returns the signed-in person's display name, actor type, roles and the session's cross-site request forgery token, or 401 |
+| `GET /api/auth/session` | Returns the signed-in person's display name, actor type, permissions and the session's cross-site request forgery token, or 401 |
 | `POST /api/auth/logout` | Deletes the session, clears the cookie and returns the provider's sign-out address |
 
 **Sessions.** `auth.sessions` stores sessions in the `auth_sessions` table ([30-data-model.md](30-data-model.md#template-tables)). The cookie value is 32 random bytes; the table holds its SHA-256 hash. Each request with the cookie updates the session's last-used time, at most once a minute. Expired sessions are removed by a scheduled job.
@@ -129,13 +132,13 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 
 After a caller is authenticated, the platform calls the application's `after_authentication` hook, if `configure` was given one, for the application's own per-request work; it may refuse the request.
 
-`AuthContext` holds the subject (the claim named by `AUTH_SUBJECT_CLAIM`), the actor type, the provider, the display name where present and the roles. `require_role(authenticate, *roles)` is a dependency factory, which the application's `dependencies.py` uses to declare its role dependencies. It returns the `AuthContext` when the caller holds at least one of the listed roles, and raises an authorisation error otherwise. There is no role hierarchy.
+`AuthContext` holds the subject (the claim named by `AUTH_SUBJECT_CLAIM`), the actor type, the provider, the display name where present and the permissions, from the token's `roles` claim. `require_permission(authenticate, *any_of)` is a dependency factory, which the application's `dependencies.py` uses to declare its permission dependencies. It returns the `AuthContext` when the caller holds at least one of the listed permissions, and raises an authorisation error otherwise. An operation that needs two permissions, such as one to change records and one to read them, declares a dependency for each ([50-auth.md](50-auth.md#permissions)). There is no hierarchy of permissions.
 
-A missing, expired or invalid token or session returns 401, and a failed cross-site request forgery check or missing role returns 403. No response says which check failed. The reason is logged without the token or cookie.
+A missing, expired or invalid token or session returns 401, and a failed cross-site request forgery check or missing permission returns 403. No response says which check failed. The reason is logged without the token or cookie.
 
 ## Actor types
 
-`ActorType` is defined once in the platform's `auth.context`, separate from roles:
+`ActorType` is defined once in the platform's `auth.context`, separate from permissions:
 
 | Value | Who |
 |---|---|
@@ -148,7 +151,7 @@ Audit records and logs use it to say what kind of actor acted.
 
 ## Domain exceptions
 
-Defined in `domain/exceptions.py`. Each accepts a message and an optional list of details.
+The domain exceptions are defined in `domain/exceptions.py`. Each accepts a message and an optional list of details.
 
 | Exception | HTTP status | Error code |
 |---|---|---|
@@ -159,7 +162,7 @@ Defined in `domain/exceptions.py`. Each accepts a message and an optional list o
 | `InvalidStateError` | 409 | `CONFLICT` |
 | `AuthorisationError` | 403 | `FORBIDDEN` |
 
-`main.py` registers handlers that turn the application's domain exceptions into the error response, and calls the platform's `install_error_handlers`, which does the same for authentication and access failures, request validation failures and unexpected errors, in the error response in [21-api.md](21-api.md#error-response). Unexpected errors return `INTERNAL_ERROR` without internal detail and are logged with the stack trace.
+`main.py` registers handlers that turn the application's domain exceptions into the error response, and calls the platform's `install_error_handlers`, which does the same for authentication and access failures, request validation failures, the database's requests to try again (409 `RETRY`), a stale save the application does not raise as `ConflictError` (409 `CONFLICT`) and unexpected errors, in the error response in [21-api.md](21-api.md#error-response). Unexpected errors return `INTERNAL_ERROR` without internal detail and are logged with the stack trace.
 
 ## Middleware
 
@@ -190,7 +193,7 @@ The container health check, the load balancer health check and the pipeline's ch
 
 `GET /api/v1/directory/users?search={text}` finds internal users in the internal issuer's directory (Microsoft Graph for Entra ID) for pickers in the web interface. It is optional, and the only path to the directory; it is not yet in the platform package, so an application that needs it writes it (the standard's work plan item F03.4); the web interface never calls the directory directly (Standard ADR-0010).
 
-- Available only when `DIRECTORY_ENABLED` is true, and to the roles listed for it in [21-api.md](21-api.md).
+- Available only when `DIRECTORY_ENABLED` is true, and to the permissions listed for it in [21-api.md](21-api.md).
 - Requires at least three characters of search text and returns at most 25 people.
 - Returns only the ID, display name, email address and job title.
 - Calls the directory with the narrowest application permission it offers, granted to the application's registration, and caches results for five minutes.
@@ -227,11 +230,13 @@ Versions are pinned in `uv.lock`, which is committed. The Python version is set 
 
 `tests/conftest.py` provides:
 
-- `db_engine`: connected to PostgreSQL, the same database engine as production
+- `db_engine`: connected to PostgreSQL, the same database engine as production, as the runtime user
 - `db_session`: each test in a transaction with a savepoint, rolled back afterwards
 - `client`: a `TestClient` with the database session dependency overridden
-- `issue_token(roles, delegated)`: signs bearer tokens with the platform's `testing.TEST_ISSUER`, whose key pair the API validates through its normal code path, once the tests set it as the internal provider
-- `signed_in(roles)`: creates a sign-in session with the platform's `auth.sessions.create_session` and returns the cookie and cross-site request forgery token
+- `issue_token(permissions, delegated)`: signs bearer tokens with the platform's `testing.TEST_ISSUER`, whose key pair the API validates through its normal code path, once the tests set it as the internal provider
+- `signed_in(permissions)`: creates a sign-in session with the platform's `auth.sessions.create_session` and returns the cookie and cross-site request forgery token
+
+The tests rebuild the schema through `TEST_DATABASE_URL`, as the migration user, and run through `TEST_RUNTIME_DATABASE_URL`, as the runtime user ([11-local-development.md](11-local-development.md#local-settings)). They therefore run with the API's privileges, so code that changes a table the API may only add to or read fails its test. Tests of the grants themselves check the runtime user's access with `has_table_privilege`.
 
 The platform's own behaviour is tested in `ai-app-platform`; the application's tests cover its configuration of the platform and its own code.
 
@@ -241,7 +246,7 @@ The platform's own behaviour is tested in `ai-app-platform`; the application's t
 - The API image builds in the pipeline without the `corporate_ca` secret, and on a developer's machine with it. No file in the built image comes from the secret.
 - The API refuses to start in a deployed environment with an issuer that is not on HTTPS at an allowed host, without a client certificate, without TLS verification or with local database credentials.
 - Signing in through `/api/auth/login` sets a `__Host-session` cookie that is `HttpOnly`, `Secure` and `SameSite=Lax`, and no token reaches the browser.
-- Every endpoint except `/api/health` and `/api/auth/` returns 401 without a valid token or session, and 403 without a permitted role.
+- Every endpoint except `/api/health` and `/api/auth/` returns 401 without a valid token or session, and 403 without a permission the operation needs.
 - A state-changing request with the session cookie but without the cross-site request forgery token, or from another origin, returns 403.
 - An external user requesting a record they are not allowed to see receives 404.
 - Correlation and request IDs are returned on every response and appear in every log line.

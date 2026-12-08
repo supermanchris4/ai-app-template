@@ -1,6 +1,6 @@
 # Architecture
 
-The technology baseline and architectural rules every application built from the template follows. The reasons are in the AI application standard.
+This file sets out the technology baseline and the architectural rules that every application built from the template follows. The reasons are in the AI application standard.
 
 ## Shape
 
@@ -39,7 +39,7 @@ flowchart LR
 | Web interface | React single-page app built with Vite, in TypeScript | ADR-0003 |
 | Web routing | React Router | ADR-0003 |
 | API client in the web interface | Generated from the API's OpenAPI document | ADR-0002 |
-| Identity | Any OpenID Connect issuer, configured by discovery URL: Entra ID by default for internal users, and Entra External ID by default for external users where the application has them, with app roles | ADR-0004 |
+| Identity | Any OpenID Connect issuer, configured by discovery URL: Entra ID by default for internal users, and Entra External ID by default for external users where the application has them, with permissions defined as app roles | ADR-0004 |
 | Web sign-in | The API as backend-for-frontend: it signs people in and holds a server-side session; the browser holds only a session cookie | ADR-0003 |
 | Database | PostgreSQL on Amazon RDS | |
 | Compute | ECS on AWS Fargate | |
@@ -67,11 +67,11 @@ The platform code every application needs is released as packages from `ai-app-p
 
 | Package | Provides | Installed in | Version | The application writes |
 |---|---|---|---|---|
-| API platform, `ai_app_platform` | Settings, logging, database access, middleware, error handling, the health and sign-in endpoints, sign-in and access, audit recording, the template tables, and test helpers ([20-api-scaffold.md](20-api-scaffold.md#directory-structure)) | `apps/api/pyproject.toml`, from its `api-v{version}` git tag | 0.3.0 | Its settings, its engine and session factory, the call that configures the platform, its roles, its domain code and its migrations |
-| Web platform, `@{platform-owner}/ai-app-platform-web` | The API client, the session provider and route guard, sign-in navigation, the error notice, the environment banner, `config.json`, local dates and navigation links ([40-ui.md](40-ui.md#template-conventions)) | `apps/web/package.json`, from GitHub Packages | 0.1.0 | `src/lib/api.ts`, its pages, its component kit and its Tailwind theme |
-| Mock identity provider, `ghcr.io/{platform-owner}/ai-app-platform-mock-idp` | The local OpenID Connect provider ([11-local-development.md](11-local-development.md#local-mock-identity-provider)) | `infra/local/docker-compose.yml`, pinned by digest | 0.1.0 | Its roles and synthetic people, in `infra/local/mock-idp.json` |
+| API platform, `ai_app_platform` | Settings, logging, database access, middleware, error handling, the health and sign-in endpoints, sign-in and access, audit recording, the template tables, and test helpers ([20-api-scaffold.md](20-api-scaffold.md#directory-structure)) | `apps/api/pyproject.toml`, from its `api-v{version}` git tag | 0.9.0 | Its settings, its engine and session factory, the call that configures the platform, its roles, its domain code and its migrations |
+| Web platform, `@{platform-owner}/ai-app-platform-web` | The API client, the session provider and route guard, sign-in navigation, the error notice, the environment banner, `config.json`, local dates and navigation links ([40-ui.md](40-ui.md#template-conventions)) | `apps/web/package.json`, from GitHub Packages | 0.2.0 | `src/lib/api.ts`, its pages, its component kit and its Tailwind theme |
+| Mock identity provider, `ghcr.io/{platform-owner}/ai-app-platform-mock-idp` | The local OpenID Connect provider ([11-local-development.md](11-local-development.md#local-mock-identity-provider)) | `infra/local/docker-compose.yml`, pinned by digest | 0.3.0 | Its permissions, roles and synthetic people, in `infra/local/mock-idp.json` |
 | Terraform modules, `packages/terraform/modules` | One module per concern of the AWS infrastructure and the account bootstrap ([12-aws-deployment.md](12-aws-deployment.md#platform-modules)) | Each module's `source` in `infra/aws/` and `infra/bootstrap/`, at the commit its `terraform-v{version}` tag names | 0.1.0 | Its two Terraform roots: their inputs, names, outputs and the modules they compose, its dashboard, and any resource only it needs; the bootstrap script; the database initialisation job |
-| Reusable workflows, `.github/workflows` | The pull request checks, the Terraform checks, plan and apply, and the build and deployment ([13-delivery-pipeline.md](13-delivery-pipeline.md#workflows)) | Each call in the application's workflows, at the commit its `workflows-v{version}` tag names | 0.3.2 | Its four calling workflows, `ci.yml`, `infra-plan.yml`, `infra-apply.yml` and `deploy.yml`: their triggers, environments, permissions and inputs |
+| Reusable workflows, `.github/workflows` | The pull request checks, the Terraform checks, plan and apply, and the build and deployment ([13-delivery-pipeline.md](13-delivery-pipeline.md#workflows)) | Each call in the application's workflows, at the commit its `workflows-v{version}` tag names | 0.5.0 | Its four calling workflows, `ci.yml`, `infra-plan.yml`, `infra-apply.yml` and `deploy.yml`: their triggers, environments, permissions and inputs |
 
 The versions above are the ones the template was last checked against; an application records its own in the files listed. An application upgrades the platform packages on purpose, not through Dependabot, after reading the changelog.
 
@@ -82,11 +82,69 @@ The versions above are the ones the template was last checked against; an applic
 | External users: the external issuer's sign-in, sessions and tokens, with the `external` actor type | [50-auth.md](50-auth.md) | F03.5 |
 | The directory lookup endpoint | [20-api-scaffold.md](20-api-scaffold.md#directory-lookup) | F03.4 |
 
+## Application layers
+
+This diagram shows the layers of code inside the web interface and the API, and what each layer may call. An arrow points from a layer to one it calls or depends on. No layer calls a layer above it, and the domain depends on no other layer. Shaded boxes are provided by the platform packages ([Platform packages](#platform-packages)); the application writes the rest.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+flowchart TB
+  subgraph web[Web interface, in the browser]
+    pages[Pages<br>src/pages/]
+    ui[Components<br>src/components/ui/]
+    apits[API module<br>src/lib/api.ts]
+    types[Generated API client<br>from the OpenAPI document]
+    pweb[Web platform package<br>session provider, route guard, platformFetch]
+  end
+
+  subgraph api[API application]
+    mw[Middleware and error handlers<br>main.py]
+    routes[Routes<br>routes/]
+    schemas[Schemas<br>schemas/]
+    jobs[Scheduled jobs<br>jobs/]
+    services[Services<br>services/]
+    domain[Domain<br>domain/]
+    repos[Repositories<br>repositories/]
+    models[Models<br>models.py]
+    papi[API platform package<br>authentication, require_permission, audit, errors, database]
+    migrations[Migrations<br>alembic/]
+  end
+
+  db[(PostgreSQL)]
+
+  pages --> ui
+  pages --> apits
+  pages --> pweb
+  apits --> types
+  apits --> pweb
+  pweb -->|/api over HTTPS, session cookie and CSRF token| mw
+  mw --> routes
+  routes --> schemas
+  routes --> services
+  routes --> papi
+  jobs --> services
+  services --> domain
+  services --> repos
+  services --> papi
+  repos --> models
+  models --> papi
+  papi -->|runtime user| db
+  migrations -->|migration user| db
+
+  classDef platform fill:#e8e8e8,stroke:#888
+  class pweb,papi platform
+```
+
+Routes are the only entry from HTTP and jobs the only other entry, so every rule runs in a service whichever way a change arrives. Services work with the records repositories return and the domain's models and exceptions. Only repositories build queries ([99-generation-rules.md](99-generation-rules.md#layers)).
+
 ## API layers
 
 | Layer | Directory | Responsibility |
 |---|---|---|
-| Routes | `apps/api/routes/` | HTTP handling, role checks, request and response serialisation, transaction ownership |
+| Routes | `apps/api/routes/` | HTTP handling, permission checks, request and response serialisation, transaction ownership |
 | Services | `apps/api/services/` | Business logic, rule evaluation, audit recording |
 | Domain | `apps/api/domain/` | Domain models, enums, exceptions |
 | Repositories | `apps/api/repositories/` | All database access |
