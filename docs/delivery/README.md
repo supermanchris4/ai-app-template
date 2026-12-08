@@ -55,12 +55,12 @@ Every business Story is delivered through these Tasks, in order. A Feature file 
 
 | Task | Layer | Delivers | Done when |
 |---|---|---|---|
-| T1 | Specifications | Requirements, rules, entities, tables, endpoints, pages and roles in the application stubs | Reviewed before any code |
-| T2 | Database | Schema migrations for the tables, constraints and indexes in [30-data-model.md](../../specs/30-data-model.md), the models, seed data and synthetic data | Schema migrations apply cleanly from empty and from the previous release; constraint tests pass against PostgreSQL |
-| T3 | Domain and services | Domain models, enums and exceptions; repositories; services holding the rules, recording audit and storing outcomes with their configuration version | Unit tests per rule, with the coverage thresholds in [99-generation-rules.md](../../specs/99-generation-rules.md#tests) |
-| T4 | API | Request and response schemas with ranges, routes with roles, and the regenerated OpenAPI document | Integration tests per endpoint, including 401 and 403; the contract check passes |
-| T5 | Web interface | Pages built on the regenerated client, as [40-ui.md](../../specs/40-ui.md) documents them | Component tests, end-to-end tests of the Story's journey and the accessibility checks pass |
-| T6 | Scheduled jobs | Job entry points, where the Story has any | Each job runs on demand locally as the `job` actor |
+| T1 | Specifications | Requirements, rules, entities, tables, endpoints, pages, permissions and roles in the application stubs | Reviewed before any code; every permission a requirement names is in [50-auth.md](../../specs/50-auth.md#application-permissions), and every endpoint and page names its permissions |
+| T2 | Database | Schema migrations for the tables, constraints and indexes in [30-data-model.md](../../specs/30-data-model.md), the models, seed data and synthetic data | Schema migrations apply cleanly from empty and from the previous release; constraint tests pass against PostgreSQL; the change is reviewed against the [review checklist](../../specs/99-generation-rules.md#review-checklist) |
+| T3 | Domain and services | Domain models, enums and exceptions; repositories; services holding the rules, recording audit and storing outcomes with their configuration version | Unit tests per rule, with the coverage thresholds in [99-generation-rules.md](../../specs/99-generation-rules.md#tests); the change is reviewed against the [review checklist](../../specs/99-generation-rules.md#review-checklist) |
+| T4 | API | Request and response schemas with ranges, routes with permissions, and the regenerated OpenAPI document | Integration tests per endpoint, including 401 and 403; the contract check passes; the change is reviewed against the [review checklist](../../specs/99-generation-rules.md#review-checklist) |
+| T5 | Web interface | Pages built on the regenerated client, as [40-ui.md](../../specs/40-ui.md) documents them | Component tests, end-to-end tests of the Story's journey and the accessibility checks pass; the change is reviewed against the [review checklist](../../specs/99-generation-rules.md#review-checklist) |
+| T6 | Scheduled jobs | Job entry points, where the Story has any | Each job runs on demand locally as the `job` actor; the change is reviewed against the [review checklist](../../specs/99-generation-rules.md#review-checklist) |
 
 Each test names the requirement it verifies.
 
@@ -69,7 +69,7 @@ Each test names the requirement it verifies.
 ```
 # E{NN} {Epic name}
 
-Part of the [delivery plan](../README.md). {Business or enabler} Epic: {one sentence}.
+This {business or enabler} Epic is part of the [delivery plan](../README.md). It {one sentence}.
 
 ## Pitch
 
@@ -91,7 +91,7 @@ Part of the [delivery plan](../README.md). {Business or enabler} Epic: {one sent
 ```
 # F{NN}.{N} {Feature name}
 
-Part of [E{NN} {Epic name}](README.md) in the [delivery plan](../README.md). {Business or enabler} Feature: {one sentence}.
+This {business or enabler} Feature is part of [E{NN} {Epic name}](README.md) in the [delivery plan](../README.md). It {one sentence}.
 
 ## Benefits
 ## Acceptance criteria

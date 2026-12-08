@@ -2,7 +2,7 @@
 
 > **APPLICATION STUB.** Replace this callout and the guidance below with the application's business rules before any domain code is generated. Keep the template rules section.
 
-The behaviour, rules and calculations the API enforces. [21-api.md](21-api.md) describes the shape of the API; this file describes what it means.
+This file sets out the behaviour, rules and calculations the API enforces. [21-api.md](21-api.md) describes the shape of the API; this file describes what it means.
 
 ## Template rules
 
@@ -19,11 +19,11 @@ The rules in [23-application-rules.md](23-application-rules.md) also always appl
 
 1. **Entities and their lifecycle.** States, permitted transitions and what triggers each, and invariants.
 2. **Rules and calculations.** For each rule: its inputs, the calculation, its configurable parameters, the outcome stored and the requirement it implements.
-3. **Rule configuration.** Where each rule's parameters are held, who may change them (which role) and how versions are kept.
+3. **Rule configuration.** Where each rule's parameters are held, who may change them (which permission) and how versions are kept.
 4. **Validation beyond the request schema.** Rules spanning fields or records.
-5. **Concurrency.** How simultaneous changes are handled (for example optimistic locking with a version column).
+5. **Concurrency.** How simultaneous changes are handled: optimistic locking with a version column for a change a person makes from an earlier copy, and the rows an operation locks where its rule spans rows, such as a parent and the records beneath it ([99-generation-rules.md](99-generation-rules.md#concurrency)).
 6. **Scheduled and background work.** What runs on a schedule, what triggers it, what it guarantees if it fails part-way, and its job name ([10-architecture.md](10-architecture.md#background-processing)).
-7. **Reason codes.** The application's reason codes, extending the starter set in [31-audit.md](31-audit.md#reason-codes).
+7. **Reason codes.** The codes the application's first migration adds beyond the starter set in [31-audit.md](31-audit.md#reason-codes), and the permission that maintains the list.
 
 ## Entity block
 
@@ -35,7 +35,7 @@ The rules in [23-application-rules.md](23-application-rules.md) also always appl
 **States:** {list}
 
 **Transitions:**
-{from} -> {to}: {trigger}, roles {role values}
+{from} -> {to}: {trigger}, permissions {permission values}
 
 **Invariants:**
 - {rule}

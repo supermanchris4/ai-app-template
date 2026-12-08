@@ -1,0 +1,7 @@
+# Node packages, build output and test reports
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo

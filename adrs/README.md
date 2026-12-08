@@ -1,6 +1,6 @@
 # Decision records
 
-This application's own architecture decision records (ADRs), including any deviation from the AI application standard. Decisions that apply to every application are recorded in the `ai-app-standard` repository, not here.
+This folder holds this application's own architecture decision records (ADRs), including any deviation from the AI application standard. Decisions that apply to every application are recorded in the `ai-app-standard` repository, not here.
 
 Write each record from [0000-adr-template.md](0000-adr-template.md). A departure from the standard or from a template specification is recorded here before the change is made.
 
@@ -19,3 +19,10 @@ Each ADR and each sub-decision has a status and, separately, the date it took th
 | Superseded | A decided ADR whose decision has changed. It names the ADR that replaces it, and the new ADR names it with "Supersedes". |
 
 A decision depends on its sub-decisions, so it is Decided only once each of them is Decided, Rejected or Deprecated.
+
+## Decisions
+
+A row is added here for each ADR when the ADR is written. Its Status and Date change whenever the ADR's do.
+
+| ADR | Decision | Outcome | Status | Date |
+|---|---|---|---|---|

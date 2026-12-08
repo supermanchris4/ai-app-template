@@ -2,7 +2,7 @@
 
 > **APPLICATION STUB.** Add the application's domain terms below the template entries, and delete this callout.
 
-Every domain term used in the specifications, code and screens. One shared vocabulary prevents ambiguity in what is built.
+This glossary defines every domain term used in the specifications, code and screens. One shared vocabulary prevents ambiguity in what is built.
 
 ## Rules
 
@@ -27,23 +27,17 @@ Every domain term used in the specifications, code and screens. One shared vocab
 
 ### Actor
 
-**Definition:** Anyone or anything that performs an operation through the API. Every actor has a subject (its identity), an actor type and, for authorisation, the app roles it holds.
+**Definition:** Anyone or anything that performs an operation through the API. Every actor has a subject (its identity), an actor type and, for authorisation, the permissions it holds.
 
 **Used by:** [50-auth.md](50-auth.md), [31-audit.md](31-audit.md)
 
-**Related:** Actor type, App role
+**Related:** Actor type, Permission
 
 ### Actor type
 
-**Definition:** The kind of actor: `internal` (a person signed in through the internal issuer), `external` (a person signed in through the external issuer, such as a customer or someone from another company, directly or through a consumer acting for them), `system` (another application using the client credentials flow) or `job` (a scheduled or background task run by this application). Actor types are defined once and are separate from roles.
+**Definition:** The kind of actor: `internal` (a person signed in through the internal issuer), `external` (a person signed in through the external issuer, such as a customer or someone from another company, directly or through a consumer acting for them), `system` (another application using the client credentials flow) or `job` (a scheduled or background task run by this application). Actor types are defined once and are separate from permissions.
 
 **Used by:** [50-auth.md](50-auth.md), [31-audit.md](31-audit.md)
-
-### App role
-
-**Definition:** A permission defined in the application's registration with the identity provider and assigned to people or systems. It arrives in the access token's `roles` claim and is checked on every route.
-
-**Used by:** [50-auth.md](50-auth.md), [21-api.md](21-api.md)
 
 ### Audit record
 
@@ -69,9 +63,25 @@ Every domain term used in the specifications, code and screens. One shared vocab
 
 **Used by:** [50-auth.md](50-auth.md), [20-api-scaffold.md](20-api-scaffold.md#authentication-and-authorisation)
 
+### Permission
+
+**Definition:** The right to perform one action on one area of the application, such as `inspection.read`. It is defined in the application's registration with the identity provider as an app role, assigned to roles and systems, and arrives in the access token's `roles` claim. Every route checks it.
+
+**Used by:** [50-auth.md](50-auth.md), [21-api.md](21-api.md)
+
+**Related:** Role
+
+### Role
+
+**Definition:** A named set of permissions for the people who do the same job, held as a group in the identity provider that is assigned those permissions.
+
+**Used by:** [50-auth.md](50-auth.md)
+
+**Related:** Permission
+
 ### Sign-in session
 
-**Definition:** The record the API keeps after signing a person in to the web interface, identified by the session cookie. The browser holds only the cookie; the API holds the identity and roles.
+**Definition:** The record the API keeps after signing a person in to the web interface, identified by the session cookie. The browser holds only the cookie; the API holds the identity and permissions.
 
 **Used by:** [50-auth.md](50-auth.md), [20-api-scaffold.md](20-api-scaffold.md), [30-data-model.md](30-data-model.md#template-tables)
 

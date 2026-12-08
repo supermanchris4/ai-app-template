@@ -1,6 +1,6 @@
 # Data model
 
-The tables, columns, constraints and indexes. The SQLAlchemy models and Alembic migrations must match this file.
+This file defines the tables, columns, constraints and indexes. The SQLAlchemy models and Alembic migrations must match this file.
 
 ## Data classification
 
@@ -27,18 +27,20 @@ Per table, record the classification and whether the table holds personal inform
 
 | Concern | Convention |
 |---|---|
-| Primary keys | `UUID`, default `gen_random_uuid()` |
+| Primary keys | `UUID`, default `gen_random_uuid()`. The model also generates the key in Python and marks it as the insert sentinel (`mapped_column(..., default=uuid.uuid4, insert_sentinel=True)`), so rows added together are inserted in batches rather than one statement each |
 | Timestamps | `TIMESTAMPTZ`, stored in UTC. Every table has `created_at` and `updated_at`, both set by the server when the row is created, default `now()`. `updated_at` is set again on every change, so a row never changed has `updated_at` equal to `created_at` ([NFR-DAT-01](02-requirements.md#nfr-dat-01-change-stamps)). |
+| Decimal values | `NUMERIC(p, s)`, with the precision and scale of the field's `DecimalString` ([21-api.md](21-api.md#decimal-values)), and `Numeric(p, s, asdecimal=True)` in the model. Never `REAL` or `DOUBLE PRECISION`, which lose digits |
 | Calendar dates | `DATE` for a date with no time of day, such as a due date. Never stored as a timestamp at midnight. |
 | Soft delete | `deleted_at TIMESTAMPTZ NULL`. Audited records are not hard-deleted. |
 | Documents | `JSONB` only |
-| Enumerations | `VARCHAR` with a `CHECK` constraint matching the Python `StrEnum` values |
-| Concurrency | A `version INTEGER` column for optimistic locking where records are edited concurrently |
+| Enumerations | `VARCHAR` with a `CHECK` constraint matching the Python `StrEnum` values, for a set of values the code gives each its own behaviour ([Enumerations](#enumerations)) |
+| Foreign keys | Every foreign key column has an index, `ix_{table}_{column}`, unless it is the leading column of another index or unique constraint. PostgreSQL does not create one, and without it every lookup of the rows that refer to a record scans the table. |
+| Concurrency | A `version INTEGER` column for optimistic locking where records are edited concurrently. A rule that spans rows also locks the rows it reads ([99-generation-rules.md](99-generation-rules.md#concurrency)) |
 | History | Records whose full history is needed also keep a revision table (`{table}_revisions`) holding each prior state |
-| Rule configuration | Versioned rows; an outcome column is stored with a reference to the configuration version |
+| Rule configuration | Versioned rows; an outcome column is stored with a reference to the configuration version. A version is never changed or deleted (see Privileges) |
 | Naming | Tables plural `snake_case`; columns `snake_case`; constraints `ck_{table}_{rule}`, `uq_{table}_{columns}`, `fk_{table}_{column}`; indexes `ix_{table}_{columns}` |
 | Migrations | One Alembic revision per logical change. Shipped migrations are never edited or squashed. |
-| Privileges | Migrations run as the migrator user and grant the runtime user `SELECT`, `INSERT`, `UPDATE` and `DELETE` on application tables, and only `INSERT` and `SELECT` on `audit_records` |
+| Privileges | Migrations run as the migrator user and grant the runtime user `SELECT`, `INSERT`, `UPDATE` and `DELETE` on application tables, and only `INSERT` and `SELECT` on `audit_records`. A table of records that are never changed or deleted is append-only (`SELECT` and `INSERT`), or read-only (`SELECT`) while only migrations write it, so the database refuses a change as well as the service. Configuration versions are the usual case. `grant_runtime`'s `access` argument sets this ([20-api-scaffold.md](20-api-scaffold.md#directory-structure)) |
 
 ## Template tables
 
@@ -57,7 +59,7 @@ The template provides two tables, defined by the API platform package. The appli
 | `subject` | VARCHAR | No | The claim named by `AUTH_SUBJECT_CLAIM` |
 | `actor_type` | VARCHAR | No | `internal` or `external` |
 | `display_name` | VARCHAR | Yes | |
-| `roles` | JSONB | No | Roles at sign-in |
+| `roles` | JSONB | No | Permissions at sign-in, from the token's `roles` claim |
 | `created_at` | TIMESTAMPTZ | No | |
 | `updated_at` | TIMESTAMPTZ | No | |
 | `last_used_at` | TIMESTAMPTZ | No | |
@@ -65,11 +67,25 @@ The template provides two tables, defined by the API platform package. The appli
 
 It holds personal information (the subject and display name), under the same controls as the rest of the database. A scheduled job deletes expired rows.
 
+The application also creates **`reason_codes`**, the reference list of reason codes ([31-audit.md](31-audit.md#reason-codes)). Its first migration creates the table and adds the starter codes:
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | UUID | No | Primary key |
+| `code` | VARCHAR(50) | No | Unique. The value written to `audit_records.reason_code` |
+| `name` | VARCHAR | No | Shown to the person choosing a reason |
+| `use` | TEXT | No | When the code applies |
+| `needs_reason_text` | BOOLEAN | No | Whether a correction with this code must have reason text |
+| `version` | INTEGER | No | Optimistic locking ([AR-21](23-application-rules.md#ar-21)) |
+| `created_at` | TIMESTAMPTZ | No | |
+| `updated_at` | TIMESTAMPTZ | No | |
+| `deleted_at` | TIMESTAMPTZ | Yes | Set when the code is withdrawn (AR-23) |
+
 ## Record access for external users
 
 > **APPLICATION STUB.** If external users can call the API, define which records they can see and how the application decides, and record it as requirements in [02-requirements.md](02-requirements.md). Delete this section if the application has no external users.
 
-App roles set which operations an external user may call. They do not set which records the user can see, so each application with external users defines that here. The API enforces it in the service layer ([50-auth.md](50-auth.md#authorisation)).
+Permissions set which operations an external user may call. They do not set which records the user can see, so each application with external users defines that here. The API enforces it in the service layer ([50-auth.md](50-auth.md#authorisation)).
 
 ## Tables
 
@@ -96,5 +112,7 @@ Document related tables together as a group, and break a group that is still too
 ```
 
 ## Enumerations
+
+A set of values is reference data unless the code gives each value its own behaviour. A value that is only a label or a classification, which no code branches on, is held in a reference list, even when the list holds one entry, so the business can add one without a release ([AR-02](23-application-rules.md#ar-02)). A value the code branches on is an enumeration, because an entry the business added would have no behaviour, and adding one is a code change. Where both apply, the entries are reference data and each holds an enumerated classification that the code branches on, such as inspection types that each hold a category.
 
 Every `StrEnum` in `apps/api/domain/enums.py` is listed here with its values. A change to the values updates the `CHECK` constraint in the same migration.

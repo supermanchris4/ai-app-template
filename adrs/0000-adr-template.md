@@ -1,6 +1,6 @@
 # ADR-0000: Title stating the decision
 
-Copy this file to `NNNN-short-title.md`, numbering from 0001, for each decision made for this application. A decision that departs from the AI application standard or from a template specification is always recorded here before the change is made. Replace every instruction in italics, and leave out the Sub-decisions section if it does not apply.
+Copy this file to `NNNN-short-title.md`, numbering from 0001, for each decision made for this application, and add the ADR to the [index](README.md#decisions). A decision that departs from the AI application standard or from a template specification is always recorded here before the change is made. Replace every instruction in italics, and leave out the Sub-decisions section if it does not apply.
 
 ## Status
 
@@ -31,8 +31,8 @@ Copy this file to `NNNN-short-title.md`, numbering from 0001, for each decision 
 
 ## Decision
 
-*The option chosen, stated as what the application does. One or two sentences. Left out while the ADR is Draft or Proposed.*
+*The option chosen, stated as what the application does. Write one or two full sentences, such as "The decision is Option B." Leave the section out while the ADR is Draft or Proposed.*
 
 ## Decided by
 
-*Who decides and who is consulted.*
+*Name who decides and who is consulted, in a full sentence such as "The Solution Architect decides with the business owner."*
