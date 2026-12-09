@@ -22,6 +22,7 @@ This repository was created from ai-app-template at {commit SHA} on {date}.
 |---|---|---|
 | `app` prefix | [specs/11-local-development.md](specs/11-local-development.md), `infra/local/` | The application's short name, used for container names, the database name and the database users |
 | Template title and description | `README.md`, `CLAUDE.md` | The application's name and purpose |
+| Template repository settings | `README.md` | Nothing: remove the section, which describes the template repository itself |
 | The template owner | `.github/CODEOWNERS` | The GitHub users or teams who review each path |
 | Example permissions and roles | [specs/50-auth.md](specs/50-auth.md#permissions) | The application's permissions, and the roles that group them |
 | Permissions, roles and synthetic people | `infra/local/mock-idp.json` | The application's permissions and roles, and made-up people to sign in as locally |
