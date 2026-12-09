@@ -37,6 +37,26 @@ Two parts are not yet in the packages, so the application writes them from the s
 
 The template holds specifications and repository settings only; an application generates its own code from them, taking the platform code from the packages above. The platform code was first built inside the first application built to the standard, and then extracted into the packages (the standard's work plan, Feature F03.2).
 
+## Template repository settings
+
+This section describes the `ai-app-template` repository itself; an application created from it removes the section ([TEMPLATE_USAGE.md](TEMPLATE_USAGE.md)) and sets its own repository as [specs/13-delivery-pipeline.md](specs/13-delivery-pipeline.md#github-plans) describes.
+
+The repository has the same `main` ruleset as the AI application standard, kept in `ai-app-standard` as `.github/rulesets/main.json`: changes reach `main` only by pull request, and `main` cannot be deleted or force-pushed. The template has no pull request checks, so none is required. The ruleset is not kept here, because every file here is copied into each new application, whose ruleset requires its own checks. An administrator applies it from a clone of `ai-app-standard` beside this one:
+
+```bash
+gh api repos/{owner}/ai-app-template/rulesets --jq '.[] | "\(.id) \(.name)"'   # the live rulesets and their IDs
+gh api -X PUT repos/{owner}/ai-app-template/rulesets/ID --input ../ai-app-standard/.github/rulesets/main.json   # change it, by its ID
+gh api -X POST repos/{owner}/ai-app-template/rulesets --input ../ai-app-standard/.github/rulesets/main.json   # create it, the first time
+```
+
+The other settings, which have no file, are set by an administrator:
+
+| Setting | Where | Value |
+|---|---|---|
+| Template repository | Settings → General | On |
+| Secret scanning and push protection | Settings → Advanced Security | On |
+| Dependabot security updates | Settings → Advanced Security | On |
+
 ## Licence
 
 Apache License 2.0: see [LICENSE](LICENSE).
