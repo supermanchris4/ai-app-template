@@ -5,7 +5,7 @@ This file sets out what is audited, what each audit record holds and how correct
 ## What is audited
 
 - **Every state change to a business record:** creation, change, soft deletion, restoration and each domain transition. The application team lists the audited actions per entity in [22-domain-logic.md](22-domain-logic.md).
-- **Every correction to recorded data** by a person. Its reason code is mandatory, and its reason text is mandatory where the code needs it ([Reason codes](#reason-codes)).
+- **Every correction to recorded data** by a person. Its reason code is mandatory, and its reason text is mandatory, optional or not given, as the code's reason text rule says ([Reason codes](#reason-codes)).
 - **Every change to rule configuration and reference data**, with the before and after state.
 - **Every action by another system or a scheduled job**, with its actor type.
 
@@ -41,18 +41,18 @@ Audit records may hold personal information: the actor's subject identifier, and
 
 ## Reason codes
 
-Reason codes are reference data ([AR-02](23-application-rules.md#ar-02)), held in the `reason_codes` table ([30-data-model.md](30-data-model.md#template-tables)), so the business can add a code without a release. A correction must give a code from the list that has not been withdrawn, or it is refused. Reason text is required where the code's `needs_reason_text` is set, and is optional otherwise, because the code already says why. The service checks that flag and never a particular code.
+Reason codes are reference data ([AR-02](23-application-rules.md#ar-02)), held in the `reason_codes` table ([30-data-model.md](30-data-model.md#template-tables)), so the business can add a code without a release. A correction must give a code from the list that has not been withdrawn, or it is refused. Each code's `reason_text_rule` says whether reason text is `mandatory`, `optional` or `not_applicable`. A correction without text for a mandatory code is refused, and so is one with text for a code where it is not applicable, so a reason the code already gives is not recorded a second way, in text that reports cannot group. Text of only spaces counts as none. The business chooses the rule for each code it adds. The service checks the rule and never a particular code.
 
-The starter set below applies to every application, and the application's first migration adds it. The starter codes cannot be withdrawn, because the rules in this file and in [30-data-model.md](30-data-model.md#data-classification) name them. Codes the business adds can be withdrawn under [AR-23](23-application-rules.md#ar-23). Codes the application adds at the start are listed in [22-domain-logic.md](22-domain-logic.md).
+The starter set below applies to every application, and the application's first migration adds it. The starter codes cannot be withdrawn and their reason text rules cannot be changed, because the rules in this file and in [30-data-model.md](30-data-model.md#data-classification) name them. Codes the business adds can be withdrawn under [AR-23](23-application-rules.md#ar-23). Codes the application adds at the start are listed in [22-domain-logic.md](22-domain-logic.md).
 
-| Code | Use | Needs reason text |
+| Code | Use | Reason text |
 |---|---|---|
-| `data_entry_error` | Correcting a value entered wrongly | No |
-| `duplicate_record` | Removing a record that duplicates another | No |
-| `source_system_correction` | Applying a correction made in the source system | No |
-| `privacy_correction` | Correcting personal information at the request of the person it is about, under the privacy legislation the application team identifies | No |
-| `privacy_disposal` | Removing personal information that is no longer needed, under that law and the retention schedule | No |
-| `other` | Any other reason, explained in the reason text | Yes |
+| `data_entry_error` | Correcting a value entered wrongly | Not applicable |
+| `duplicate_record` | Removing a record that duplicates another | Not applicable |
+| `source_system_correction` | Applying a correction made in the source system | Not applicable |
+| `privacy_correction` | Correcting personal information at the request of the person it is about, under the privacy legislation the application team identifies | Not applicable |
+| `privacy_disposal` | Removing personal information that is no longer needed, under that law and the retention schedule | Not applicable |
+| `other` | Any other reason, explained in the reason text | Mandatory |
 
 ## Immutability
 

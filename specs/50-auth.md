@@ -90,6 +90,18 @@ The application team defines the application's permissions and roles in the tabl
 | `account.view` | External | Read their own example records |
 | `system.example.read` | System | Read the example records from another system |
 
+### Template permissions
+
+Every application has these permissions as well as its own, for the reason codes every application keeps ([31-audit.md](31-audit.md#reason-codes)). Add them to the application's registration and to the roles that need them.
+
+| Permission | Holder | Grants |
+|---|---|---|
+| `reason-code.read` | Internal | Read the reason codes, including withdrawn ones |
+| `reason-code.write` | Internal | Add reason codes, and change those the rules do not name |
+| `reason-code.delete` | Internal | Withdraw a reason code the rules do not name |
+
+Listing the reason codes also accepts the permission of each correction that offers them as choices, as a job's permission covers what the job offers (above).
+
 The permission values are declared once in the application's `domain/enums.py` and must match the registrations exactly. Routes check them with the platform's `require_permission`.
 
 ### Application roles
