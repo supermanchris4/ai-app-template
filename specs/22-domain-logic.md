@@ -23,7 +23,7 @@ The rules in [23-application-rules.md](23-application-rules.md) also always appl
 4. **Validation beyond the request schema.** Rules spanning fields or records.
 5. **Concurrency.** How simultaneous changes are handled: optimistic locking with a version column for a change a person makes from an earlier copy, and the rows an operation locks where its rule spans rows, such as a parent and the records beneath it ([99-generation-rules.md](99-generation-rules.md#concurrency)).
 6. **Scheduled and background work.** What runs on a schedule, what triggers it, what it guarantees if it fails part-way, and its job name ([10-architecture.md](10-architecture.md#background-processing)).
-7. **Reason codes.** The codes the application's first migration adds beyond the starter set in [31-audit.md](31-audit.md#reason-codes), and the permission that maintains the list.
+7. **Reason codes.** The codes the application's first migration adds beyond the starter set in [31-audit.md](31-audit.md#reason-codes), with each one's reason text rule. The permissions that maintain the list are the template's ([50-auth.md](50-auth.md#template-permissions)).
 
 ## Entity block
 
