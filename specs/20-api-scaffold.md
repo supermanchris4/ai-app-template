@@ -39,7 +39,7 @@ What the package provides, by module of `ai_app_platform`:
 
 | Module | Provides |
 |---|---|
-| `config` | `configure(settings=..., session_factory=..., after_authentication=...)`: what the application gives the platform once, at start-up |
+| `config` | `configure(settings=..., session_factory=..., after_authentication=..., on_auth_refused=...)`: what the application gives the platform once, at start-up |
 | `settings` | `PlatformSettings`, with the settings and deployed-environment checks below |
 | `database` | The declarative `Base`, `create_database_engine` and the Secrets Manager credential provider |
 | `dependencies` | `get_db`, `DbSession`, `authenticate` and `Auth` |
@@ -118,7 +118,7 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/auth/login?provider={internal or external}&return_to={path}` | Starts the authorisation code flow with PKCE. `return_to` must be a path on the application's own address. |
-| `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to` |
+| `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to`. Any failure, including a token endpoint that cannot be reached or gives no JSON object, ends on a page saying sign-in failed, never a 500 |
 | `GET /api/auth/session` | Returns the signed-in person's display name, actor type, permissions and the session's cross-site request forgery token, or 401 |
 | `POST /api/auth/logout` | Deletes the session, clears the cookie and returns the provider's sign-out address |
 
@@ -134,7 +134,9 @@ After a caller is authenticated, the platform calls the application's `after_aut
 
 `AuthContext` holds the subject (the claim named by `AUTH_SUBJECT_CLAIM`), the actor type, the provider, the display name where present and the permissions, from the token's `roles` claim. `require_permission(authenticate, *any_of)` is a dependency factory, which the application's `dependencies.py` uses to declare its permission dependencies. It returns the `AuthContext` when the caller holds at least one of the listed permissions, and raises an authorisation error otherwise. An operation that needs two permissions, such as one to change records and one to read them, declares a dependency for each ([50-auth.md](50-auth.md#permissions)). There is no hierarchy of permissions.
 
-A missing, expired or invalid token or session returns 401, and a failed cross-site request forgery check or missing permission returns 403. No response says which check failed. The reason is logged without the token or cookie.
+A missing, expired or invalid token or session returns 401, and a failed cross-site request forgery check or missing permission returns 403. No response says which check failed. The reason is logged without the token or cookie, and carried as `RefusalReason` on `AuthenticationError` and `AccessDeniedError`: `no_credentials`, `malformed_authorization`, `invalid_token`, `missing_permission`, `csrf_token` and `origin`, and for a sign-in that fails, `provider_error`, `sign_in_flow`, `code_exchange_refused`, `code_exchange_failed` and `invalid_id_token`. One the application raises without a reason has `application`.
+
+The platform calls the application's `on_auth_refused(request, reason, caller)` hook, if `configure` was given one, with each request it refuses: a 401, a 403, or a sign-in that ends on the failure page. `caller` is the `AuthContext` where one was authenticated, as for a 403 (for a forged request, the person whose session it used), and `None` otherwise. An application keeps its own security events through it. The hook runs on a few threads of its own, not the shared ones routes run on, and further calls wait their turn, so a flood of refused requests slows only refused requests. Anyone can make a request that is refused, so the hook must be cheap: it writes to a logger or a queue, not to the database once for each refusal. A hook that raises is logged and does not change the answer.
 
 ## Actor types
 
@@ -168,7 +170,7 @@ The domain exceptions are defined in `domain/exceptions.py`. Each accepts a mess
 
 The platform's `middleware` module provides both, and the application adds them in `main.py`.
 
-**Correlation.** Reads `X-Correlation-ID` from the request or generates a UUID, generates an `X-Request-ID` for every request, stores both on the request state and in a context variable for logging, and returns both in the response headers.
+**Correlation.** Reads `X-Correlation-ID` from the request when it is 1 to 64 letters, digits, dots, underscores or hyphens, or generates a UUID when it is absent or anything else, never refusing the request for it, generates an `X-Request-ID` for every request, stores both on the request state and in a context variable for logging, and returns both in the response headers.
 
 **Request logging.** Logs every completed request with the method, the path template, the status code, the duration in milliseconds, the correlation and request IDs and the actor type. It does not log the subject or any other personal information; the audit trail records who acted, linked by the correlation ID.
 
