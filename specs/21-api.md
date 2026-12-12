@@ -84,7 +84,7 @@ List endpoints use cursor pagination. Query parameters are `limit` (default 50, 
 
 ### Correlation
 
-A client may send `X-Correlation-ID`; otherwise the API generates one. `X-Correlation-ID` and `X-Request-ID` are returned on every response.
+A client may send `X-Correlation-ID`, of 1 to 64 letters, digits, dots, underscores or hyphens; otherwise, or when it is anything else, the API generates one and does not refuse the request. `X-Correlation-ID` and `X-Request-ID` are returned on every response.
 
 ### Explicit operations
 
