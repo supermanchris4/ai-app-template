@@ -80,6 +80,7 @@ Every setting is declared once, as a Pydantic Settings model. The platform's `Pl
 | `DATABASE_PORT` | integer | `5432` | No | |
 | `DATABASE_NAME` | string | Required | No | |
 | `DATABASE_SSL_MODE` | `verify-full` or `disable` | `verify-full` | No | `disable` is permitted only when `APP_ENVIRONMENT` is `local` |
+| `DATABASE_CA_BUNDLE` | path | `/opt/rds/global-bundle.pem` | No | The certificate authorities trusted for `verify-full`; the image copies the Amazon RDS bundle to the default path |
 | `DATABASE_CREDENTIALS_SECRET_ARN` | string | None | No | The ARN is an identifier. Required in deployed environments. |
 | `DATABASE_USER` | string | None | No | Local only |
 | `DATABASE_PASSWORD` | `SecretStr` | None | Yes | Local only, holding the throwaway local container password |
@@ -118,8 +119,8 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/auth/login?provider={internal or external}&return_to={path}` | Starts the authorisation code flow with PKCE. `return_to` must be a path on the application's own address. |
-| `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to`. Any failure, including a token endpoint that cannot be reached or gives no JSON object, ends on a page saying sign-in failed, never a 500 |
-| `GET /api/auth/session` | Returns the signed-in person's display name, actor type, permissions and the session's cross-site request forgery token, or 401 |
+| `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to`, checked again as a path on the application's own address, or to `/` if it is not. Any failure, including a token endpoint that cannot be reached or gives no JSON object, ends on a page saying sign-in failed, never a 500 |
+| `GET /api/auth/session` | Returns the signed-in person's subject, display name, actor type, permissions and the session's cross-site request forgery token, or 401 |
 | `POST /api/auth/logout` | Deletes the session, clears the cookie and returns the provider's sign-out address |
 
 **Sessions.** `auth.sessions` stores sessions in the `auth_sessions` table ([30-data-model.md](30-data-model.md#template-tables)). The cookie value is 32 random bytes; the table holds its SHA-256 hash. Each request with the cookie updates the session's last-used time, at most once a minute. Expired sessions are removed by a scheduled job.
