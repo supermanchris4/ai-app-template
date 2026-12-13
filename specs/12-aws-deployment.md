@@ -76,6 +76,7 @@ Every variable has a description, a type and a validation rule. Network inputs h
 | `log_retention_days` | Default `30` (Standard configuration default C-09) |
 | `secret_rotation_days` | Default `90` (Standard configuration default C-15) |
 | `kms_key_arn` | A customer-managed key, if one is wanted; otherwise AWS-managed keys are used |
+| `ecr_pull_role_arns` | In `dev`, the deploy roles of the environments in other accounts, which copy each release from `dev`'s image repository. Default empty |
 | `schedule_time_zone` | IANA time zone for scheduled jobs. Default `Australia/Perth` (Standard configuration default C-17). |
 | `alarm_topic_arn` | SNS topic that receives alarms |
 | `owner` | The value of the `owner` tag |
@@ -87,7 +88,7 @@ Every variable has a description, a type and a validation rule. Network inputs h
 One CloudFront distribution is the only entry point (Standard ADR-0006).
 
 - **Origins.** `/api/*` goes to the internal load balancer through a CloudFront VPC origin over HTTPS. Everything else goes to the private web bucket through Origin Access Control.
-- **Caching.** Hashed assets under `/assets/*` are cached for a year. HTML is revalidated on every request. `/api/*` is never cached and forwards the `Authorization`, `Cookie`, `Origin`, `X-CSRF-Token` and `X-Correlation-ID` headers and the query string.
+- **Caching.** Each file of the web build is kept for the `max-age` it was uploaded with: a year for the hashed built files, and none for HTML and `config.json`, which are revalidated on every request. There is no separate behaviour for the built files' folder, so a page under `/assets/` reaches the web interface like any other. `/api/*` is never cached and forwards the `Authorization`, `Cookie`, `Origin`, `X-CSRF-Token` and `X-Correlation-ID` headers and the query string.
 - **Single-page routing.** Requests for unknown paths outside `/api/*` return `index.html`, handled by a CloudFront function rather than by error-page rewriting, so API errors are never replaced.
 - **AWS WAF.** A web ACL on the distribution with the AWS managed core rule set, the known-bad-inputs rule set, the IP reputation list and a rate-based rule per client IP on `/api/*`.
 - **Response headers.** A response headers policy sets a strict Content Security Policy (scripts, styles and connections to the application's own origin only, because the browser never calls an identity provider or another service directly), `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options: DENY`.
@@ -114,7 +115,7 @@ Consumers call the API through the same distribution and AWS WAF, with their own
 - The container health check calls `/api/health`. The load balancer health check uses the same path.
 - The pipeline owns the running image. Terraform creates the service with an initial task definition and ignores later task definition changes, which the pipeline registers ([13-delivery-pipeline.md](13-delivery-pipeline.md#application-deployment)).
 - A separate **migration task definition** runs `alembic upgrade head` from the same image, with the migration user's credentials.
-- ECR has immutable tags, scanning on push and a lifecycle policy that keeps the most recent images.
+- ECR has immutable tags, scanning on push and a lifecycle policy that keeps the most recent images. Where `test` or `prod` is in another account, `dev`'s repository lets that environment's deploy role pull images and nothing else (`ecr_pull_role_arns`, given to `ecr-repository`'s `pull_role_arns`), so the release is copied without a policy written beside the module ([13-delivery-pipeline.md](13-delivery-pipeline.md)).
 
 ## Database
 
@@ -126,6 +127,7 @@ Consumers call the API through the same distribution and AWS WAF, with their own
   - `{app}_migrator` owns the schema and is used only by the migration task.
   - `{app}_runtime` can read and write data but cannot change the schema. The API uses it.
 - The secrets are created by Terraform without values. A one-off database initialisation task, run by the pipeline with the master credentials, creates the two users, sets generated passwords and writes them to the secrets. Terraform never sees the passwords.
+- The parameter group's TLS and connection-logging settings are the module's and cannot be changed. The application may add parameters of its own, each with its apply method (`rds-postgres`'s `parameters`), such as `shared_preload_libraries` for pgAudit, which takes effect at the instance's next restart.
 - Backups are kept for `db_backup_retention_days`. Deletion protection and a final snapshot are on in `test` and `prod`. Recovery objectives are set per environment in [NFR-AVL-02 and NFR-AVL-03](02-requirements.md#non-functional-requirements), and the restore is tested.
 
 ## Secrets
@@ -165,7 +167,7 @@ Each scheduled job is an EventBridge Scheduler schedule that runs the API task d
 - the permissions boundary for every role the pipelines create or use (`permissions-boundary`)
 - the Terraform deploy role, trusted only by the repository's immutable ID and either its GitHub Environments or its `main` branch, as the GitHub plan provides (an input; [13-delivery-pipeline.md](13-delivery-pipeline.md#github-plans)), with the permissions boundary (`github-actions-role`)
 - a read-only role for Terraform plans on pull requests (`github-actions-role`)
-- the Terraform state bucket, versioned and encrypted, with public access blocked (`terraform-state-bucket`)
+- the Terraform state bucket, versioned and encrypted, with public access blocked and SSE-C refused (`terraform-state-bucket`). The bootstrap may add statements to its policy (`policy_documents`), such as denying the deploy roles a change of the bucket's encryption or policy. With a customer-managed key it may also refuse a write under any other key (`deny_other_encryption_keys`), and the S3 backend then names that key (`kms_key_id`)
 - the CloudFormation role through which the `rotation-function` module installs AWS's rotation function. It is the application's own resource, and the one role without the permissions boundary, because the function's role, created from AWS's template, cannot carry it; only CloudFormation can assume it, and it may create only the rotation function and its role (the module's README)
 - optionally (`minimal-network`), for an account with no network, a minimal network: one VPC with an internet gateway attached (needed for CloudFront VPC origins, not for routing), private subnets in two Availability Zones and one NAT gateway. Its outputs are the `vpc_id` and subnet inputs above, and it is shared by the applications in the account.
 
