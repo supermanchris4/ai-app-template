@@ -43,20 +43,16 @@ dependencies = ["ai-app-platform=={version}"]
 ai-app-platform = { git = "https://github.com/{platform-owner}/ai-app-platform", tag = "api-v{version}", subdirectory = "packages/api" }
 ```
 
-**Web platform.** It is published to GitHub Packages, whose npm registry needs a token to read even a public package.
+**Web platform.** It is published to the npm registry, with provenance, and installs with no credential, as the API package does.
 
-1. Create `apps/web/.npmrc`, which names the registry only and never holds a token:
+1. Create `apps/web/.npmrc`:
 
    ```ini
-   @{platform-owner}:registry=https://npm.pkg.github.com
    min-release-age=7
    ```
 
-2. On each developer's machine, npm reads a personal access token (classic) that has only the `read:packages` scope and an expiry date from the `GITHUB_PACKAGES_TOKEN` environment variable. The token is held in the operating system's credential store and is never written to a file, as the standard's developer setup guide describes (`docs/developer-setup.md` in `ai-app-standard`, "Access the platform packages").
-
-3. Install it at an exact version: `npm --prefix apps/web install --save-exact @{platform-owner}/ai-app-platform-web@{version}`.
-4. Give every workflow job that runs `npm ci` the `packages: read` permission, and `NODE_AUTH_TOKEN: ${{ github.token }}` with `actions/setup-node`'s `registry-url: https://npm.pkg.github.com` and `scope: "@{platform-owner}"`. The run's own token reads the package.
-5. Add the package's build to Tailwind's sources with an `@source` directive in the stylesheet ([specs/40-ui.md](specs/40-ui.md#template-conventions)).
+2. Install it at an exact version: `npm --prefix apps/web install --save-exact @{platform-owner}/ai-app-platform-web@{version}`. `npm audit signatures` checks that it was published from the platform repository's release workflow. No token or `packages: read` permission is needed anywhere.
+3. Add the package's build to Tailwind's sources with an `@source` directive in the stylesheet ([specs/40-ui.md](specs/40-ui.md#template-conventions)).
 
 `min-release-age=7` makes npm wait seven days before using a newly published version, as uv's `exclude-newer` does for the API. It applies to the platform's own releases too; for an urgent platform fix, install that one version with `--min-release-age=0`.
 
