@@ -28,11 +28,11 @@ The web interface never handles tokens. The API signs people in and holds the re
 1. The web interface sends the person to `GET /api/auth/login`, naming the identity provider (`internal` or `external`) and the page to return to.
 2. The API redirects to the provider with the authorisation code flow and PKCE, as a confidential client.
 3. The provider redirects back to `GET /api/auth/callback`. The API exchanges the code, authenticating with its client certificate, and validates the ID token.
-4. The API creates a session row holding the subject, actor type, provider, display name and permissions, and sets the session cookie.
+4. The API creates a session row holding the subject, actor type, provider, display name, permissions, issuer and tenant, and sets the session cookie.
 5. The web interface calls `GET /api/auth/session` to learn who is signed in and which permissions they hold, then calls the API with the cookie.
 6. `POST /api/auth/logout` deletes the session and redirects to the provider's sign-out.
 
-**The session cookie** is named `__Host-session`, and is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. It holds only a random session ID; the database stores a hash of it.
+**The session cookie** is named `__Host-session`, and is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. It holds only a random session ID; the database stores a hash of it. Its `Max-Age` is `SESSION_MAX_HOURS`. With `SESSION_COOKIE_BROWSER_ONLY` set, it has no `Max-Age` or `Expires`, so the browser is asked to keep it only while it is open, as OWASP's session management guidance prefers where a sign-in need not outlast the browser. A browser that restores its last session keeps even that cookie, so the session's own ends below remain the control.
 
 **Session lifetime.** A session ends after `SESSION_IDLE_MINUTES` without use (default 30) or `SESSION_MAX_HOURS` after sign-in (default 10), whichever comes first. Permissions are read at sign-in, so a change to someone's roles or permissions takes effect at their next sign-in. Deleting a session row ends it at once.
 
@@ -59,7 +59,7 @@ The application owner creates these per environment, following the [runbook](../
 | The application | External, if it has external users | As above, with the external issuer and the external permissions |
 | Each consumer | The issuer its users or service belong to | Its own registration, granted the application's scope or permissions |
 
-The client certificate's private key is held in Secrets Manager.
+The client certificate's private key is held in Secrets Manager. The API authenticates to the token endpoint with a client assertion signed by it, whose audience is the token endpoint and whose `typ` is `JWT`, as Entra ID's certificate credentials page asks. `AUTH_CLIENT_ASSERTION_ALGORITHM` chooses its signature: `RS256` (the default), naming the certificate by its SHA-1 and SHA-256 thumbprints, or `PS256`, naming it by the SHA-256 thumbprint alone, as that page now describes. An application moves to `PS256` once a sign-in against its Entra ID registration has shown it works.
 
 ## Permissions
 

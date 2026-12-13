@@ -49,7 +49,7 @@ What the package provides, by module of `ai_app_platform`:
 | `errors` | The error response shape, `error_body` and `install_error_handlers` |
 | `routes` | `GET /api/health` and the `/api/auth/` sign-in endpoints |
 | `schemas` | The error and pagination schemas, and `DecimalString` for decimal values, which travel as strings ([21-api.md](21-api.md#decimal-values)) |
-| `migrations` | `create_platform_tables` and `add_platform_change_stamps` (with `drop_platform_change_stamps`), and `grant_runtime` (read and write, append-only or read-only) and `revoke_runtime` for the runtime database user |
+| `migrations` | `create_platform_tables`, `add_platform_change_stamps` (with `drop_platform_change_stamps`) and `add_platform_session_issuer_and_tenant` (with `drop_platform_session_issuer_and_tenant`), and `grant_runtime` (read and write, append-only or read-only) and `revoke_runtime` for the runtime database user. Each takes a `schema` for an application that keeps its tables in a named schema |
 | `logging_config` | The JSON log formatter |
 | `semgrep` | The Semgrep rules the pull request checks run over the API, at this package's version ([13-delivery-pipeline.md](13-delivery-pipeline.md#pull-request-checks)) |
 | `testing` | `TestIssuer`, the test key pair the application's tests sign tokens with |
@@ -73,9 +73,11 @@ Every setting is declared once, as a Pydantic Settings model. The platform's `Pl
 | `AUTH_ALLOWED_ISSUER_HOSTS` | comma-separated host patterns | `login.microsoftonline.com,*.ciamlogin.com` | No | The hosts a metadata URL may use in deployed environments. Change it when using another provider or a custom sign-in domain. |
 | `AUTH_SUBJECT_CLAIM` | string | `oid` | No | The claim that identifies a person. `oid` for Entra ID; `sub` for most other providers. |
 | `AUTH_CLIENT_CERTIFICATE_SECRET_ARN` | string | None | No | Secrets Manager secret holding the client certificate and private key. Required in deployed environments. |
+| `AUTH_CLIENT_ASSERTION_ALGORITHM` | `RS256`, `PS256` | `RS256` | No | How the client assertion is signed ([50-auth.md](50-auth.md#app-registrations)). `PS256` names the certificate by its SHA-256 thumbprint alone, as Entra ID's certificate credentials page now describes; `RS256` also sends the SHA-1 thumbprint. |
 | `AUTH_USER_SCOPE` | string | `access_as_user` | No | Delegated scope required in delegated bearer tokens |
 | `SESSION_IDLE_MINUTES` | integer | `30` | No | |
 | `SESSION_MAX_HOURS` | integer | `10` | No | |
+| `SESSION_COOKIE_BROWSER_ONLY` | boolean | `false` | No | Sends the session cookie with no `Max-Age` or `Expires`, so the browser keeps it only while it is open ([50-auth.md](50-auth.md#web-sign-in-the-api-as-backend-for-frontend)) |
 | `DATABASE_HOST` | string | Required | No | |
 | `DATABASE_PORT` | integer | `5432` | No | |
 | `DATABASE_NAME` | string | Required | No | |
@@ -133,7 +135,7 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 
 After a caller is authenticated, the platform calls the application's `after_authentication` hook, if `configure` was given one, for the application's own per-request work; it may refuse the request.
 
-`AuthContext` holds the subject (the claim named by `AUTH_SUBJECT_CLAIM`), the actor type, the provider, the display name where present and the permissions, from the token's `roles` claim. `require_permission(authenticate, *any_of)` is a dependency factory, which the application's `dependencies.py` uses to declare its permission dependencies. It returns the `AuthContext` when the caller holds at least one of the listed permissions, and raises an authorisation error otherwise. An operation that needs two permissions, such as one to change records and one to read them, declares a dependency for each ([50-auth.md](50-auth.md#permissions)). There is no hierarchy of permissions.
+`AuthContext` holds the subject (the claim named by `AUTH_SUBJECT_CLAIM`), the actor type, the provider, the display name where present and the permissions, from the token's `roles` claim. It also holds the validated issuer (`iss`) and the tenant (`tid`) where the token names one, as Entra ID's always do; a session's are those of the ID token it was signed in with. An application that keys people on tenant and object ID, as Microsoft advises, reads both from it. `require_permission(authenticate, *any_of)` is a dependency factory, which the application's `dependencies.py` uses to declare its permission dependencies. It returns the `AuthContext` when the caller holds at least one of the listed permissions, and raises an authorisation error otherwise. An operation that needs two permissions, such as one to change records and one to read them, declares a dependency for each ([50-auth.md](50-auth.md#permissions)). There is no hierarchy of permissions.
 
 A missing, expired or invalid token or session returns 401, and a failed cross-site request forgery check or missing permission returns 403. No response says which check failed. The reason is logged without the token or cookie, and carried as `RefusalReason` on `AuthenticationError` and `AccessDeniedError`: `no_credentials`, `malformed_authorization`, `invalid_token`, `missing_permission`, `csrf_token` and `origin`, and for a sign-in that fails, `provider_error`, `sign_in_flow`, `code_exchange_refused`, `code_exchange_failed` and `invalid_id_token`. One the application raises without a reason has `application`.
 
