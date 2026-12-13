@@ -107,7 +107,7 @@ The pull request checks catch some of these: the API platform package's Semgrep 
 | Layer | Rules |
 |---|---|
 | Routes | Handle HTTP, check permissions with `require_permission`, own the transaction (commit on success, roll back on exception) |
-| Services | Classes with repositories injected through the constructor. Receive the database session as the first parameter. Hold business logic. Do not import FastAPI, Pydantic or anything HTTP-specific. Raise domain exceptions. Record audit events for every auditable operation. Never commit. |
+| Services | Classes created for the request, job or task they serve, with the database session, their repositories and the services they call given through the constructor; their methods do not take the session. One module builds each service for a session, and routes receive them as FastAPI dependencies. None is created once for a module, so no state is shared between requests. Hold business logic. Do not import FastAPI, Pydantic or anything HTTP-specific. Raise domain exceptions. Record audit events for every auditable operation. Never commit. |
 | Repositories | One per aggregate root. Session injected through the constructor. Hold all query logic and return ORM models. Never commit. |
 | Queries | Filtering, joins, existence checks, counts, ordering and row limits are done by the database, in the query's `WHERE`, `JOIN`, `ORDER BY` and `LIMIT`. Code never loads rows only to discard, count or pick among them. Where a rule cannot be expressed in SQL, a comment says why. |
 | Domain | Plain Python classes, dataclasses, enums and exceptions. No FastAPI, Pydantic or HTTP concepts. Exceptions inherit from one base domain exception. |
