@@ -114,8 +114,11 @@ Every command runs from the repository root without changing directory, using `u
 | Type check the web interface | `npm --prefix apps/web run typecheck` |
 | Run the web interface's unit tests | `npm --prefix apps/web test` |
 | Run the end-to-end tests | `npm --prefix apps/web exec playwright test` |
+| Run the code scan, the pull request's Security / Code check | ``rules="$(uv run --directory apps/api python -c 'from ai_app_platform.semgrep import RULES; print(RULES)')"`` then ``docker run --rm --volume "$PWD:/src:ro" --volume "$rules:/platform-rules:ro" --workdir /src "$SEMGREP_IMAGE" semgrep scan --config p/default --config /platform-rules --metrics=off --error``, with `SEMGREP_IMAGE` the Semgrep image the platform's `security-checks` workflow pins at the release `ci.yml` calls |
 | Stop | `docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env down` |
 | Reset the database (deletes local data) | `docker compose -f infra/local/docker-compose.yml --env-file infra/local/.env down -v` |
+
+Before a change is reported done, the lint, formatting, type checks, tests and code scan above pass locally, so the pull request checks find nothing that could have been found first.
 
 ## Checking that tests catch a removed rule
 

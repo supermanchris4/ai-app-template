@@ -77,6 +77,7 @@ The pull request checks catch some of these: the API platform package's Semgrep 
 | Encoding and line endings | UTF-8, LF |
 | Type hints | Required on every function signature |
 | Docstrings | Required on modules (except `__init__.py`) and public functions, in Google style |
+| SQL text | `sqlalchemy.text()` and Alembic's `op.execute()` take a literal string, never one built with an f-string or by joining strings, even when every part is a constant; each statement is written out. Values go in as bound parameters ([AR-30](23-application-rules.md#ar-30)). The code scan's Semgrep rules refuse a built statement ([11-local-development.md](11-local-development.md#commands)) |
 
 ### Structure
 
