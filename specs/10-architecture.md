@@ -150,7 +150,7 @@ Routes are the only entry from HTTP and jobs the only other entry, so every rule
 | Repositories | `apps/api/repositories/` | All database access |
 | Schemas | `apps/api/schemas/` | Pydantic request and response models, including value-range validation |
 
-Services are stateless and created per request. Routes own the transaction. Services raise domain exceptions and routes translate them to HTTP responses. The detailed rules are in [99-generation-rules.md](99-generation-rules.md#layers).
+Services are stateless and created per request, job or task, with that session's repositories, and routes receive them as dependencies. Routes own the transaction. Services raise domain exceptions and routes translate them to HTTP responses. The detailed rules are in [99-generation-rules.md](99-generation-rules.md#layers).
 
 ## API governance
 
