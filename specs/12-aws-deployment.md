@@ -102,7 +102,8 @@ Consumers call the API through the same distribution and AWS WAF, with their own
 |---|---|---|
 | Load balancer | HTTPS from the CloudFront managed prefix list only | API tasks on port 8000 |
 | API tasks | Port 8000 from the load balancer only | Database on 5432; HTTPS to AWS service endpoints, the configured issuers and, if the directory lookup is enabled, the directory service |
-| Database | 5432 from the API tasks and the migration task only | None |
+| Database | 5432 from the API tasks and the migration task, and from a worker if there is one | None |
+| Worker, if any | None | Database on 5432; HTTPS to AWS service endpoints and the configured issuers |
 
 ## Compute
 
@@ -155,6 +156,7 @@ Each scheduled job is an EventBridge Scheduler schedule that runs the API task d
   - CPU above 80% and memory above 80% for 15 minutes
   - load balancer 5xx responses above a threshold
   - target response time above the target in [NFR-PERF-01](02-requirements.md#nfr-perf-01-api-response-time)
+  - for a worker, which has no load balancer, the first two only
   - a scheduled job failing
 - One CloudWatch dashboard per application and environment.
 - If another monitoring platform is used, logs and alarms are forwarded to it from CloudWatch (Standard ADR-0016).

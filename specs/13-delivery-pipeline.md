@@ -81,7 +81,7 @@ To deploy to an environment:
 
 1. If the environment is in a different AWS account from `dev`, copy the image unchanged into that account's ECR repository. The digest stays the same, which shows it is the same build.
 2. Run the migration task once, with the migration user's credentials, and stop if it fails.
-3. Register a new task definition revision with the image digest and the environment's API settings (from GitHub variables), and update the ECS service. Wait for it to become stable; the circuit breaker rolls back a failed deployment.
+3. Register a new task definition revision with the image digest and the environment's API settings (from GitHub variables), and update the API's ECS service and any worker service, which `deploy-application`'s `further-services` names, to the same release. Wait for each to become stable, and fail unless every rollout completes; the circuit breaker rolls back a failed deployment.
 4. Upload the web build to the environment's bucket (hashed assets first, then `index.html` and `config.json`) and invalidate the CloudFront cache for HTML and `config.json`.
 5. Call `/api/health` through CloudFront and fail the deployment if it does not return 200.
 
