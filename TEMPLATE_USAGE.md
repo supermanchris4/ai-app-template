@@ -63,9 +63,12 @@ mock-idp:
   image: ghcr.io/{platform-owner}/ai-app-platform-mock-idp:{version}@sha256:{digest}
   environment:
     MOCK_IDP_CONFIG: /config/mock-idp.json
+    MOCK_IDP_TENANT_ID: ${MOCK_IDP_TENANT_ID:?set MOCK_IDP_TENANT_ID in the env file}
   volumes:
     - ./mock-idp.json:/config/mock-idp.json:ro
 ```
+
+The API's `AUTH_INTERNAL_METADATA_URL` is built from the same setting, as `http://mock-idp:9000/internal/${MOCK_IDP_TENANT_ID}/v2.0/.well-known/openid-configuration`. Tools outside Compose read `MOCK_IDP_TENANT_ID` from the instance's env file ([specs/11-local-development.md](specs/11-local-development.md#local-mock-identity-provider)).
 
 **Terraform modules.** `infra/aws/` and `infra/bootstrap/` compose the platform's modules, each named by its git source at the commit its `terraform-v{version}` tag names, with the tag in a comment ([specs/12-aws-deployment.md](specs/12-aws-deployment.md#platform-modules)). Terraform fetches them from the public repository with no credential.
 
