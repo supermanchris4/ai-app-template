@@ -27,6 +27,12 @@ Requests and responses are `application/json`, except file uploads, which use `m
 
 Every request field declares its type, whether it is required, and its permitted length, format or range. Numeric and date fields always have a minimum and maximum. Rules spanning fields or records are checked in the service layer.
 
+A value in a request body is taken only in its own JSON type. A yes or no is JSON `true` or `false`, and a whole number such as a count, a rank or a record's `version` is a JSON whole number. A value of another type, such as the text `"yes"` or `"2"` or the number `2.0`, is refused rather than read as one ([AR-32](23-application-rules.md#ar-32)).
+
+- A plain `bool` or `int` in a Pydantic model reads such values as yes, no or a number. A request body's `bool` and `int` fields are declared with `Field(strict=True)` beside their bounds, and a record's version is the API platform package's `Version`.
+- Strictness is set on each field, never on the whole model. A model in strict mode also refuses an identifier or a date given as text.
+- A query parameter arrives as text. It keeps a plain `bool` or `int`, and `include_inactive=true` is read as yes. A response model keeps them too.
+
 ### Dates and times
 
 Timestamps are ISO 8601 with an offset. The API returns them in UTC (`2026-10-27T06:05:00Z`) and rejects a timestamp without an offset. Calendar dates are ISO 8601 dates (`2026-10-27`) and carry no time zone.
@@ -81,6 +87,8 @@ List endpoints use cursor pagination. Query parameters are `limit` (default 50, 
   "pagination": { "limit": 50, "has_more": true, "next_cursor": "opaque-token-or-null" }
 }
 ```
+
+Every list is paged from its first version, including a reference list or any other list people maintain, however short it is. Adding paging later changes the response every client reads and breaks them ([AIP-158](https://google.aip.dev/158)).
 
 ### Correlation
 
