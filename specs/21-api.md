@@ -31,7 +31,7 @@ A value in a request body is taken only in its own JSON type. A yes or no is JSO
 
 - A plain `bool` or `int` in a Pydantic model reads such values as yes, no or a number. A request body's `bool` and `int` fields are declared with `Field(strict=True)` beside their bounds, and a record's version is the API platform package's `Version`.
 - Strictness is set on each field, never on the whole model. A model in strict mode also refuses an identifier or a date given as text.
-- A query parameter arrives as text. It keeps a plain `bool` or `int`, and `include_inactive=true` is read as yes. A response model keeps them too.
+- A query parameter arrives as text. It keeps a plain `bool` or `int`, and `include_inactive=true` is read as yes. A `multipart/form-data` field, such as a file upload's options, arrives as text in the same way and keeps a plain `bool` or `int` with its bounds. A response model keeps them too.
 
 ### Dates and times
 
@@ -89,6 +89,10 @@ List endpoints use cursor pagination. Query parameters are `limit` (default 50, 
 ```
 
 Every list is paged from its first version, including a reference list or any other list people maintain, however short it is. Adding paging later changes the response every client reads and breaks them ([AIP-158](https://google.aip.dev/158)).
+
+Each list's order is total, so a cursor never repeats or skips an entry ([AR-24](23-application-rules.md#ar-24)). A list ordered by a unique column, such as a code, is total already and takes no tie-break, which could never take effect and which no test could show. A list ordered by values that can repeat takes `id` as its last sort key. The cursor holds the last entry's sort values and `id`, and a cursor without them is refused with 400 `VALIDATION_ERROR` on `cursor`.
+
+The list query reads `limit + 1` rows, so the database says whether another page follows. The API platform package's `split_page` separates the page from that extra row and gives the page's last entry, from which the next cursor is made. Counting or indexing the rows in Python instead is what the `filter-in-the-database` Semgrep rule reports ([99-generation-rules.md](99-generation-rules.md#layers)).
 
 ### Correlation
 
