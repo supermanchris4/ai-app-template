@@ -164,6 +164,7 @@ The domain exceptions are defined in `domain/exceptions.py`. Each accepts a mess
 | `EntityNotFoundError` | 404 | `NOT_FOUND` |
 | `ValidationError` | 400 | `VALIDATION_ERROR` |
 | `ConflictError` | 409 | `CONFLICT` |
+| `RetryError` | 409 | `RETRY`, for a simultaneous change the application meets itself, such as a rival's insert that took a unique value first ([99-generation-rules.md](99-generation-rules.md#concurrency)) |
 | `InvalidStateError` | 409 | `CONFLICT` |
 | `AuthorisationError` | 403 | `FORBIDDEN` |
 
