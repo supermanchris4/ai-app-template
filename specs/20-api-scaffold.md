@@ -75,8 +75,8 @@ Every setting is declared once, as a Pydantic Settings model. The platform's `Pl
 | `AUTH_CLIENT_CERTIFICATE_SECRET_ARN` | string | None | No | Secrets Manager secret holding the client certificate and private key. Required in deployed environments. |
 | `AUTH_CLIENT_ASSERTION_ALGORITHM` | `RS256`, `PS256` | `RS256` | No | How the client assertion is signed ([50-auth.md](50-auth.md#app-registrations)). `PS256` names the certificate by its SHA-256 thumbprint alone, as Entra ID's certificate credentials page now describes; `RS256` also sends the SHA-1 thumbprint. |
 | `AUTH_USER_SCOPE` | string | `access_as_user` | No | Delegated scope required in delegated bearer tokens |
-| `SESSION_IDLE_MINUTES` | integer | `30` | No | |
-| `SESSION_MAX_HOURS` | integer | `10` | No | |
+| `SESSION_IDLE_MINUTES` | integer | `30` | No | At most `60` ([50-auth.md](50-auth.md#web-sign-in-the-api-as-backend-for-frontend)) |
+| `SESSION_MAX_HOURS` | integer | `10` | No | At most `24` |
 | `SESSION_COOKIE_BROWSER_ONLY` | boolean | `false` | No | Sends the session cookie with no `Max-Age` or `Expires`, so the browser keeps it only while it is open ([50-auth.md](50-auth.md#web-sign-in-the-api-as-backend-for-frontend)) |
 | `DATABASE_HOST` | string | Required | No | |
 | `DATABASE_PORT` | integer | `5432` | No | |

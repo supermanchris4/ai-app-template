@@ -34,7 +34,9 @@ The web interface never handles tokens. The API signs people in and holds the re
 
 **The session cookie** is named `__Host-session`, and is `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. It holds only a random session ID; the database stores a hash of it. Its `Max-Age` is `SESSION_MAX_HOURS`. With `SESSION_COOKIE_BROWSER_ONLY` set, it has no `Max-Age` or `Expires`, so the browser is asked to keep it only while it is open, as OWASP's session management guidance prefers where a sign-in need not outlast the browser. A browser that restores its last session keeps even that cookie, so the session's own ends below remain the control.
 
-**Session lifetime.** A session ends after `SESSION_IDLE_MINUTES` without use (default 30) or `SESSION_MAX_HOURS` after sign-in (default 10), whichever comes first. Permissions are read at sign-in, so a change to someone's roles or permissions takes effect at their next sign-in. Deleting a session row ends it at once.
+**Session lifetime.** A session ends after `SESSION_IDLE_MINUTES` without use (default 30) or `SESSION_MAX_HOURS` after sign-in (default 10), whichever comes first. They can be set to at most 60 minutes and 24 hours, the recommendations of NIST SP 800-63B-4 for AAL2. Permissions are read at sign-in, so a change to someone's roles or permissions takes effect at their next sign-in. Deleting a session row ends it at once.
+
+**Withdrawing access.** To end someone's access before then ([AR-15](23-application-rules.md#ar-15)), their account is disabled or their roles are removed at the identity provider, and then every session they have is deleted with `ai_app_platform.auth.sessions.delete_sessions_of`. In the other order they could sign in again in between. Each application provides a way for someone authorised to do it.
 
 **Cross-site request forgery.** Every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) made with the session cookie must carry the `X-CSRF-Token` header with the session's token, returned by `GET /api/auth/session`, and an `Origin` header matching the application's address. The API refuses the request otherwise.
 
