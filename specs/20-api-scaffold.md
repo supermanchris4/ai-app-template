@@ -88,6 +88,7 @@ Every setting is declared once, as a Pydantic Settings model. The platform's `Pl
 | `DATABASE_PASSWORD` | `SecretStr` | None | Yes | Local only, holding the throwaway local container password |
 | `DATABASE_CREDENTIALS_CACHE_SECONDS` | integer | `300` | No | How long fetched credentials are reused |
 | `DATABASE_LOCK_TIMEOUT_SECONDS` | integer | `5` | No | How long a statement waits for a lock before it fails, and the request answers 409 `RETRY` |
+| `DATABASE_STATEMENT_TIMEOUT_SECONDS` | integer | `30` | No | How long a statement may run before it is ended, and the request answers 500; `0` for no limit. More than `DATABASE_LOCK_TIMEOUT_SECONDS` |
 | `DIRECTORY_ENABLED` | boolean | `false` | No | Enables the directory lookup endpoint |
 
 **Checks in deployed environments.** When `APP_ENVIRONMENT` is `dev`, `test` or `prod`, the API refuses to start unless:
@@ -105,6 +106,7 @@ There is no setting that turns authentication off, and no cross-origin (CORS) se
 - The API connects as the application's runtime database user, which can read and write data but cannot change the schema. Only the migration step connects as the migration user ([12-aws-deployment.md](12-aws-deployment.md#database)).
 - In deployed environments, `database.py` fetches the runtime user's credentials from Secrets Manager (`DATABASE_CREDENTIALS_SECRET_ARN`) when it opens a connection, and reuses them for `DATABASE_CREDENTIALS_CACHE_SECONDS`. If a connection fails authentication, it fetches the credentials again once before failing. A rotated password is therefore picked up without a redeployment (Standard ADR-0013).
 - Every connection starts with PostgreSQL's `lock_timeout` set to `DATABASE_LOCK_TIMEOUT_SECONDS`, so a wait for a lock ends rather than lasting as long as the lock is held ([99-generation-rules.md](99-generation-rules.md#concurrency)).
+- Every connection also starts with `statement_timeout` set to `DATABASE_STATEMENT_TIMEOUT_SECONDS`, so a slow query does not hold a connection after CloudFront has given up on its request, which it does after 30 seconds. Migrations run with no limit ([12-aws-deployment.md](12-aws-deployment.md#compute)).
 - Connections use TLS with `sslmode=verify-full`, verifying the server against the Amazon RDS certificate bundle copied into the image.
 - The session dependency yields a session, commits on success, rolls back on exception and always closes the session. It is declared with `Depends(get_db, scope="function")`, so the commit happens before the response is sent. With FastAPI's default scope, the code after `yield` runs once the response has gone, and a client could act on a write that is not yet committed, or be told a write succeeded when its commit then fails.
 
@@ -184,7 +186,7 @@ There is no rate limiting in the API. Rate-based rules are applied by AWS WAF at
 
 **Requirements:** [NFR-OBS-01](02-requirements.md#nfr-obs-01-logging-and-alarms)
 
-The platform's `logging_config` configures one JSON formatter for all loggers, writing one JSON object per line to standard output. Every line includes the timestamp (UTC, ISO 8601), level, logger, message, correlation ID and request ID, plus every field passed through `extra`. Personal information (including names, email addresses and subject identifiers), tokens, cookies, passwords and connection strings are never logged, and the formatter drops any `extra` field named in its deny list (`authorization`, `cookie`, `token`, `password`, `email`, `name`, `oid`, `subject`). Path templates are logged rather than full paths, so identifiers in URLs are not.
+The platform's `logging_config` configures one JSON formatter for all loggers, writing one JSON object per line to standard output. Every line includes the timestamp (UTC, ISO 8601), level, logger, message, correlation ID and request ID, plus every field passed through `extra`. Personal information (including names, email addresses and subject identifiers), tokens, cookies, passwords and connection strings are never logged, and the formatter drops any `extra` field whose name is in its deny list, such as `authorization`, `cookie`, `token`, `password`, `email`, `name`, `oid` and `subject`, or ends in one of its words, such as `access_token` and `client_secret`. It compares names without regard to capitals or hyphens, and looks inside mappings, lists and tuples. An object of any other type is logged as its text, unexamined, so code passes fields to `extra`, never whole objects. A field passed through `extra` never replaces one of the line's own values. Path templates are logged rather than full paths, so identifiers in URLs are not.
 
 ## Health endpoint
 
@@ -209,7 +211,7 @@ The container health check, the load balancer health check and the pipeline's ch
 `apps/api/Dockerfile` is a multi-stage build:
 
 1. A build stage, from a Python base image pinned by digest, installs `git`, which uv needs to fetch the platform package from its tag, then installs dependencies from `uv.lock` with `uv sync --frozen --no-dev` into a virtual environment.
-2. A runtime stage, from the same base image, copies only the virtual environment, the application code and the RDS certificate bundle. It runs as a non-root user and starts `uvicorn` on `0.0.0.0:8000`.
+2. A runtime stage, from the same base image, copies only the virtual environment, the application code and the RDS certificate bundle. It runs as a non-root user and starts `uvicorn` on `0.0.0.0:8000`. It declares `VOLUME ["/tmp"]`, the one folder the container may write to when deployed ([12-aws-deployment.md](12-aws-deployment.md#compute)); FastAPI holds an upload of more than 1 MB there.
 
 The image has a container health check calling `/api/health`. The same image runs the API, the migration task (`alembic upgrade head`) and scheduled jobs (`python -m apps.api.jobs.{job}`).
 

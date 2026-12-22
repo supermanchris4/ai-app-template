@@ -35,7 +35,7 @@ Each merge to `main` produces one build: one API image, identified by its digest
 |---|---|---|---|
 | `ci.yml` | Every pull request, and pushes to `main` | The checks below. Required to pass before merge. | `python-checks`, `web-checks`, `contract-check`, `terraform-checks`, `image-checks`, `security-checks`, `workflow-checks`, `traceability-check` |
 | `infra-plan.yml` | Pull requests that change `infra/` | `terraform plan` for each environment with the read-only role, posted to the pull request | `terraform-plan`, once per environment |
-| `infra-apply.yml` | Merge to `main` changing `infra/`, or on request | `terraform apply` for `dev`, then `test` and `prod` through their approved environments | `terraform-apply`, once per environment |
+| `infra-apply.yml` | Merge to `main` changing `infra/`, or on request | `terraform apply` for `dev`, then `test` and `prod` through their approved environments, each showing its plan in the run's summary before its approval | `terraform-apply`, once per environment |
 | `deploy.yml` | Merge to `main`, or on request with an environment | On merge, builds once and deploys to `dev`. On request, deploys an existing build to the chosen environment | `build-application`, then `deploy-application` per environment |
 | `bootstrap.yml` | Not used | The bootstrap runs from an operator's machine with their own credentials ([12-aws-deployment.md](12-aws-deployment.md#account-bootstrap)) | |
 
@@ -93,7 +93,7 @@ To deploy to an environment:
 
 - Workflows authenticate through OIDC. No AWS access keys are stored in GitHub.
 - Deploy roles trust only the repository's immutable ID, so a renamed or transferred repository cannot assume them, and either the named GitHub Environment or the `main` branch, as the plan provides ([GitHub plans](#github-plans)). With an environment, the calling workflow names it in the platform workflow's `github-environment` input.
-- Plans on pull requests use a read-only role.
+- Plans use a read-only role, on pull requests and before each apply. `infra-apply.yml` gives it to `terraform-apply` as `plan-role-arn`, so whoever approves an environment has read the plan, and the apply stops if its own plan reads differently.
 
 ## Variables and secrets
 
