@@ -114,7 +114,7 @@ There is no setting that turns authentication off, and no cross-origin (CORS) se
 
 The model is in [50-auth.md](50-auth.md). The API platform package implements it as follows; the modules named are within `ai_app_platform`. Version 0.1 implements the internal issuer only: the external issuer's settings and discovery are in place, but its sign-in, sessions and tokens are not, so an application with external users writes them until the standard's work plan item F03.5 provides them.
 
-**Providers.** `auth.providers` reads each provider's discovery document at start-up and caches it, including the issuer, the endpoints and the signing keys. Keys are refreshed when an unknown key ID appears. Tokens are validated against the issuer the discovery document gives, and the API refuses to start if the discovery document cannot be read.
+**Providers.** `auth.providers` reads each provider's discovery document at start-up and caches it, including the issuer, the endpoints and the signing keys. Keys are fetched again when an unknown key ID appears and once they are an hour old, so a key the provider withdraws stops being trusted. A fetch is tried at most once a minute; if it fails, the keys held are kept and a warning is logged. Checking a token whose key is held never waits for another request's fetch. Tokens are validated against the issuer the discovery document gives, and the API refuses to start if the discovery document cannot be read.
 
 **Sign-in endpoints** (`routes.auth`, unversioned because they are part of the platform rather than the business API):
 
@@ -123,13 +123,13 @@ The model is in [50-auth.md](50-auth.md). The API platform package implements it
 | `GET /api/auth/login?provider={internal or external}&return_to={path}` | Starts the authorisation code flow with PKCE. `return_to` must be a path on the application's own address. |
 | `GET /api/auth/callback` | Exchanges the code using the client certificate, validates the ID token (signature, issuer, audience, expiry, nonce), creates the session and sets the cookie, then redirects to `return_to`, checked again as a path on the application's own address, or to `/` if it is not. Any failure, including a token endpoint that cannot be reached or gives no JSON object, ends on a page saying sign-in failed, never a 500 |
 | `GET /api/auth/session` | Returns the signed-in person's subject, display name, actor type, permissions and the session's cross-site request forgery token, or 401 |
-| `POST /api/auth/logout` | Deletes the session, clears the cookie and returns the provider's sign-out address |
+| `POST /api/auth/logout` | Deletes the session, clears the cookie and returns the provider's sign-out address. With no live session it still returns the internal provider's address, so a person whose session has ended is signed out rather than sent to sign in |
 
 **Sessions.** `auth.sessions` stores sessions in the `auth_sessions` table ([30-data-model.md](30-data-model.md#template-tables)). The cookie value is 32 random bytes; the table holds its SHA-256 hash. Each request with the cookie updates the session's last-used time, at most once a minute. Expired sessions are removed by a scheduled job.
 
 **Request authentication.** `dependencies.authenticate` resolves every request except `/api/health` and the sign-in endpoints in this order:
 
-1. An `Authorization: Bearer` header is validated by `auth.tokens`: signature, issuer (the internal or external provider), audience (that provider's client ID), expiry, not-before and algorithm (`RS256`). A delegated token must include `AUTH_USER_SCOPE`; an app-only token must carry at least one role.
+1. An `Authorization: Bearer` header is validated by `auth.tokens`: signature, issuer (the internal or external provider), audience (that provider's client ID), expiry, not-before and algorithm (`RS256`). A delegated token must include `AUTH_USER_SCOPE`; an app-only token must name its client, in `azp` or `appid`, and carry at least one role. An ID token, known by its `nonce`, `at_hash` or `c_hash` claim, is refused.
 2. Otherwise, a valid, unexpired `__Host-session` cookie is used. For state-changing methods, `auth.csrf` also checks the `X-CSRF-Token` header and that the `Origin` header matches `APP_PUBLIC_URL`.
 3. Otherwise the request is refused with 401.
 
@@ -174,7 +174,7 @@ The domain exceptions are defined in `domain/exceptions.py`. Each accepts a mess
 
 The platform's `middleware` module provides both, and the application adds them in `main.py`.
 
-**Correlation.** Reads `X-Correlation-ID` from the request when it is 1 to 64 letters, digits, dots, underscores or hyphens, or generates a UUID when it is absent or anything else, never refusing the request for it, generates an `X-Request-ID` for every request, stores both on the request state and in a context variable for logging, and returns both in the response headers.
+**Correlation.** Reads `X-Correlation-ID` from the request when it is 1 to 64 letters, digits, dots, underscores or hyphens, or generates a UUID when it is absent or anything else, never refusing the request for it, generates an `X-Request-ID` for every request, stores both on the request state and in a context variable for logging, and returns both in the response headers. It also adds `Cache-Control: no-store` to a response that names no `Cache-Control`; a route that may be cached sets its own.
 
 **Request logging.** Logs every completed request with the method, the path template, the status code, the duration in milliseconds, the correlation and request IDs and the actor type. It does not log the subject or any other personal information; the audit trail records who acted, linked by the correlation ID.
 
