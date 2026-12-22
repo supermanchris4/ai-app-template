@@ -44,9 +44,9 @@ The web interface never handles tokens. The API signs people in and holds the re
 
 Other systems and consumers call the API with `Authorization: Bearer` access tokens.
 
-- The API accepts only access tokens issued for its own registration by the configured internal or external provider, validated for signature, issuer, audience and expiry on every request.
+- The API accepts only access tokens issued for its own registration by the configured internal or external provider, validated for signature, issuer, audience and expiry on every request. An ID token is refused, though the same issuer signs it for the same audience.
 - A token with the `scp` claim is delegated. It must include `access_as_user`. From the internal provider, its actor type is `internal`; from the external provider, `external`.
-- A token without `scp` is app-only, from the client credentials flow. It must carry at least one permission, and its actor type is `system`.
+- A token without `scp` is app-only, from the client credentials flow. It must name its client (`azp`, or `appid` in v1 tokens) and carry at least one permission, and its actor type is `system`.
 - A consumer calls the API from its own servers, never from users' browsers. Acting for an external user, it passes that user's own token for anything about them, and its own app-only token only for calls not about one user, such as reference data.
 
 ## App registrations

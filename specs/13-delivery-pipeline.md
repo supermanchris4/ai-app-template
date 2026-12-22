@@ -74,7 +74,7 @@ The commit is taken only from the release's notes or from the tag in `ai-app-pla
 On merge to `main`:
 
 1. Build the API image once, tagged with the commit SHA, and push it to ECR in `dev`. Record its digest.
-2. Build the web interface once and keep it as a workflow artefact. The bundle holds no environment-specific values; the environment name is supplied at deployment in a generated `config.json`.
+2. Build the web interface once, in a job of its own that cannot assume the deploy role, and keep it as a workflow artefact. The bundle holds no environment-specific values; the environment name is supplied at deployment in a generated `config.json`.
 3. Deploy to `dev` as below.
 
 To deploy to an environment:
