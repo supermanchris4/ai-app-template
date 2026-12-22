@@ -56,6 +56,7 @@ The other settings, which have no file, are set by an administrator:
 | Template repository | Settings → General | On |
 | Secret scanning and push protection | Settings → Advanced Security | On |
 | Dependabot security updates | Settings → Advanced Security | On |
+| Private vulnerability reporting, which [SECURITY.md](SECURITY.md) relies on | Settings → Advanced Security | On |
 
 ## Licence
 
