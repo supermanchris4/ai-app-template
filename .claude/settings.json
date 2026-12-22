@@ -39,11 +39,17 @@
       "Read(~/.aws/**)",
       "Read(~/.ssh/**)",
       "Bash(terraform apply:*)",
-      "Bash(terraform -chdir=infra/aws apply:*)",
+      "Bash(terraform * apply)",
+      "Bash(terraform * apply *)",
       "Bash(terraform destroy:*)",
-      "Bash(terraform -chdir=infra/aws destroy:*)",
+      "Bash(terraform * destroy)",
+      "Bash(terraform * destroy *)",
       "Bash(aws:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(git -C * push)",
+      "Bash(git -C * push *)",
+      "Bash(git -c * push)",
+      "Bash(git -c * push *)"
     ]
   }
 }
