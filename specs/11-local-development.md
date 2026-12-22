@@ -25,7 +25,7 @@ All services join one bridge network, `local_net`. The application prefix (`app`
 | `postgres` | Local database | PostgreSQL image at the version the RDS instance uses, pinned by digest | `127.0.0.1:5432` | |
 | `mock-idp` | Stands in for the internal and external issuers | The platform's released mock identity provider image, pinned by version and digest ([10-architecture.md](10-architecture.md#platform-packages)) | `127.0.0.1:9000` | |
 | `api` | The API, with its source mounted read-only and auto-reload. `WATCHFILES_FORCE_POLLING` is `false`, and an anonymous volume hides the mounted `apps/api/.venv` (the image uses its own) | Built from `apps/api/Dockerfile` | `127.0.0.1:8000` | `postgres` and `mock-idp` healthy |
-| `migrate` | Applies migrations (`alembic upgrade head`), then exits. In the `tools` profile, so it runs only on request. | Same as `api` | | `postgres` healthy |
+| `migrate` | Applies migrations (`alembic upgrade head`), then exits. In the `tools` profile, so it runs only on request. `DATABASE_STATEMENT_TIMEOUT_SECONDS` is `0`, as in its deployed task. | Same as `api` | | `postgres` healthy |
 
 The reloader watches the mounted source through inotify, which works because the source is in the WSL Linux filesystem. Without `WATCHFILES_FORCE_POLLING=false` it polls instead, because `watchfiles` assumes polling on any WSL kernel, and polling the thousands of files in a mounted `.venv` can keep a third of a CPU core busy while idle.
 

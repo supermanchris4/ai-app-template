@@ -12,6 +12,8 @@ The work is done by the platform's reusable workflows, released from `ai-app-pla
 | `test` | The image already running in `dev`, on request | Release approval; deployment from `main` only |
 | `prod` | The image already running in `test`, on request | Release approval; deployment from `main` only |
 
+The gate on `prod` holds only while `prod` has an AWS account of its own (Standard configuration default C-05): in a shared account, `dev`'s deploy role could change `prod` without release approval ([12-aws-deployment.md](12-aws-deployment.md#principles)).
+
 ### GitHub plans
 
 Each gate uses GitHub's own feature where the repository's plan provides it, and an equivalent control where it does not. On a public repository every plan provides them all. On a private one they depend on the plan (Standard assumption A-02, checked 2026-11-13):
@@ -33,7 +35,7 @@ Each merge to `main` produces one build: one API image, identified by its digest
 |---|---|---|---|
 | `ci.yml` | Every pull request, and pushes to `main` | The checks below. Required to pass before merge. | `python-checks`, `web-checks`, `contract-check`, `terraform-checks`, `image-checks`, `security-checks`, `workflow-checks`, `traceability-check` |
 | `infra-plan.yml` | Pull requests that change `infra/` | `terraform plan` for each environment with the read-only role, posted to the pull request | `terraform-plan`, once per environment |
-| `infra-apply.yml` | Merge to `main` changing `infra/`, or on request | `terraform apply` for `dev`, then `test` and `prod` through their approved environments | `terraform-apply`, once per environment |
+| `infra-apply.yml` | Merge to `main` changing `infra/`, or on request | `terraform apply` for `dev`, then `test` and `prod` through their approved environments, each showing its plan in the run's summary before its approval | `terraform-apply`, once per environment |
 | `deploy.yml` | Merge to `main`, or on request with an environment | On merge, builds once and deploys to `dev`. On request, deploys an existing build to the chosen environment | `build-application`, then `deploy-application` per environment |
 | `bootstrap.yml` | Not used | The bootstrap runs from an operator's machine with their own credentials ([12-aws-deployment.md](12-aws-deployment.md#account-bootstrap)) | |
 
@@ -77,6 +79,8 @@ On merge to `main`:
 2. Build the web interface once, in a job of its own that cannot assume the deploy role, and keep it as a workflow artefact. The bundle holds no environment-specific values; the environment name is supplied at deployment in a generated `config.json`.
 3. Deploy to `dev` as below.
 
+Any run in the repository can upload an artefact, so a build from an earlier run (`build-run-id`) is deployed only if that run succeeded, was started by a push or by hand, and is of a commit on `main`. `deploy-application` checks this before it has any AWS credentials, and then that the build's image is in ECR and named by its digest. A build whose deployment to `dev` failed is therefore not promoted until that run's failed jobs pass.
+
 To deploy to an environment:
 
 1. If the environment is in a different AWS account from `dev`, copy the image unchanged into that account's ECR repository. The digest stays the same, which shows it is the same build.
@@ -89,7 +93,7 @@ To deploy to an environment:
 
 - Workflows authenticate through OIDC. No AWS access keys are stored in GitHub.
 - Deploy roles trust only the repository's immutable ID, so a renamed or transferred repository cannot assume them, and either the named GitHub Environment or the `main` branch, as the plan provides ([GitHub plans](#github-plans)). With an environment, the calling workflow names it in the platform workflow's `github-environment` input.
-- Plans on pull requests use a read-only role.
+- Plans use a read-only role, on pull requests and before each apply. `infra-apply.yml` gives it to `terraform-apply` as `plan-role-arn`, so whoever approves an environment has read the plan, and the apply stops if its own plan reads differently.
 
 ## Variables and secrets
 
