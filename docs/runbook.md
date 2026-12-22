@@ -27,7 +27,7 @@ Following [specs/12-aws-deployment.md](../specs/12-aws-deployment.md#account-boo
 |---|---|---|
 | Sign in: `aws sso login --profile {profile}` | Account ID: {account ID} | |
 | Run the bootstrap in `infra/bootstrap/` | | |
-| Record the outputs | Deploy role ARN, plan role ARN, state bucket, OIDC provider ARN, VPC and subnet IDs | |
+| Record the outputs | Deploy role ARN, plan role ARN, state bucket, OIDC provider ARN, VPC and subnet IDs, rotation function ARN and its security group ID | |
 | Request or import the certificates for the load balancer and, if the application has a custom domain, for CloudFront in `us-east-1` | Certificate ARNs | |
 
 ## GitHub
