@@ -101,6 +101,7 @@ Every application has these permissions as well as its own, for the reason codes
 | `reason-code.read` | Internal | Read the reason codes, including withdrawn ones |
 | `reason-code.write` | Internal | Add reason codes, and change those the rules do not name |
 | `reason-code.delete` | Internal | Withdraw a reason code the rules do not name |
+| `reason-code.restore` | Internal | Restore a withdrawn reason code |
 
 Listing the reason codes also accepts the permission of each correction that offers them as choices, as a job's permission covers what the job offers (above).
 

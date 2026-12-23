@@ -82,7 +82,7 @@ The application also creates **`reason_codes`**, the reference list of reason co
 | `version` | INTEGER | No | Optimistic locking ([AR-21](23-application-rules.md#ar-21)) |
 | `created_at` | TIMESTAMPTZ | No | |
 | `updated_at` | TIMESTAMPTZ | No | |
-| `deleted_at` | TIMESTAMPTZ | Yes | Set when the code is withdrawn (AR-23) |
+| `deleted_at` | TIMESTAMPTZ | Yes | Set when the code is withdrawn (AR-23), and cleared when it is restored |
 
 Constraints: `uq_reason_codes_code`, unique on `code` across all codes, withdrawn ones included, so an audit record's code always names one entry; `ck_reason_codes_code_format`, `code ~ '^[a-z][a-z0-9_]{1,49}$'`; and `ck_reason_codes_reason_text_rule`. A code's value never changes once added. The runtime user reads and writes the table, as people with the permission maintain it through the API ([50-auth.md](50-auth.md#template-permissions)).
 
